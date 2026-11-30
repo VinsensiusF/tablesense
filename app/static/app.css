@@ -46,3 +46,17 @@ form.compact { margin: 0; } form.compact input { min-width: 5rem; padding: .25re
 mark.po.draft { background: #eef0f3; } mark.po.ordered { background: #e6efff; } mark.po.received { background: #e8f7ee; } mark.po.cancelled { background: #fdecec; }
 mark.reason.sale { background: #e6efff; } mark.reason.purchase { background: #e8f7ee; } mark.reason.waste { background: #fdecec; }
 label.inline { display: inline-flex; gap: .35rem; align-items: center; white-space: nowrap; margin: 0 .5rem; }
+.clock { max-width: 520px; margin: 2rem auto; text-align: center; }
+.clock form { text-align: left; }
+.clock-now { font-size: 3rem; font-weight: 700; margin: 0; }
+.clock-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.clock-actions button { margin: 0; padding: 1rem; }
+.c { text-align: center; }
+table.roster td { vertical-align: top; min-width: 90px; }
+.shift-chip { display: inline-flex; align-items: center; gap: .25rem; margin: 0 0 .25rem; padding: .1rem .4rem;
+              border-radius: .3rem; background: #e6efff; font-size: .85rem; white-space: nowrap; }
+.shift-chip button { padding: 0 .3rem; margin: 0; background: none; border: 0; color: #555; width: auto; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; }
+.kpis article { margin: 0; padding: .75rem 1rem; } .kpis small { display: block; color: var(--pico-muted-color); }
+.kpis strong { font-size: 1.4rem; }
+table.entries { margin: .5rem 0 0; font-size: .9rem; }

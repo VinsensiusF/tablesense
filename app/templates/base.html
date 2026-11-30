@@ -16,7 +16,7 @@
     {% if user.role.value != 'kitchen' %}<a href="/pos">Floor</a><a href="/shifts">Shift</a>{% endif %}
     <a href="/kitchen">Kitchen</a>
     {% if user.role.value in ('owner', 'manager') %}
-      <a href="/inventory">Inventory</a><a href="/admin/menu">Menu</a><a href="/admin/tables">Tables</a><a href="/admin/staff">Staff</a>
+      <a href="/inventory">Inventory</a><a href="/attendance">Attendance</a><a href="/admin/menu">Menu</a><a href="/admin/tables">Tables</a><a href="/admin/staff">Staff</a>
     {% endif %}
   </nav>
   <div class="who">

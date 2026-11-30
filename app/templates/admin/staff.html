@@ -10,13 +10,16 @@
     {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
   </select>
   <input name="pin" placeholder="PIN (4-8 digits)" inputmode="numeric" required>
+  <input name="hourly_rate" placeholder="Hourly rate" inputmode="decimal">
   <button>Add</button>
 </form>
 <table>
-  <thead><tr><th>Name</th><th>Role</th><th>Branch</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Role</th><th>Branch</th><th>Hourly rate</th><th></th></tr></thead>
   {% for u in users %}
   <tr>
     <td>{{ u.name }}</td><td>{{ u.role.value }}</td><td>{{ branch_names.get(u.branch_id, 'All') }}</td>
+    <td><form method="post" action="/admin/staff/{{ u.id }}/rate" role="group" class="compact">
+      <input name="hourly_rate" value="{{ money(u.hourly_rate, False) }}" inputmode="decimal"><button class="small outline">Save</button></form></td>
     <td>{% if u.id != user.id %}<form method="post" action="/admin/staff/{{ u.id }}/toggle"><button class="small outline">{{ 'Disable' if u.active else 'Enable' }}</button></form>{% endif %}</td>
   </tr>
   {% endfor %}

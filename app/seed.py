@@ -8,12 +8,14 @@ import argparse
 from sqlmodel import Session, select
 
 from .db import engine, init_db
+from datetime import time, timedelta
 from decimal import Decimal
 
 from .models import (
     Branch, Category, DiningTable, Ingredient, MenuItem, Modifier, MovementReason, RecipeLine, Role, StockMovement,
-    Supplier, User,
+    ScheduledShift, Supplier, TimeEntry, BreakEntry, User,
 )
+from .timeutil import local_to_utc, today
 from .security import hash_pin
 
 DEMO_MENU = {
@@ -77,6 +79,34 @@ def seed_inventory(session: Session, branch: Branch) -> None:
             session.add(RecipeLine(modifier_id=mod.id, ingredient_id=ings[ing_name].id, quantity=Decimal(q)))
 
 
+def seed_attendance(session: Session, branch: Branch) -> None:
+    """Rates, a two-week roster and last week's punches (one late, one absence) for the demo report."""
+    rates = {"Rina": 35000, "Budi": 20000, "Kitchen": 22000}
+    staff = [u for u in session.exec(select(User)) if u.name.split(" ")[0] in rates]
+    for u in staff:
+        u.hourly_rate = rates[u.name.split(" ")[0]]
+        session.add(u)
+    d0 = today()
+    for u in staff:
+        for offset in range(-6, 8):
+            day = d0 + timedelta(days=offset)
+            if day.weekday() == 0:  # Monday off
+                continue
+            session.add(ScheduledShift(user_id=u.id, branch_id=branch.id, day=day, start=time(10), end=time(18)))
+            if offset >= 0:
+                continue
+            if u.name.startswith("Budi") and offset == -3:
+                continue  # absent
+            late = 17 if (u.name.startswith("Kitchen") and offset == -2) else 0
+            start = local_to_utc(day, time(9, 55)) + timedelta(minutes=late)
+            entry = TimeEntry(user_id=u.id, branch_id=branch.id, clock_in=start,
+                              clock_out=local_to_utc(day, time(18, 5)))
+            session.add(entry)
+            session.flush()
+            session.add(BreakEntry(time_entry_id=entry.id, start=local_to_utc(day, time(14)),
+                                   end=local_to_utc(day, time(14, 30))))
+
+
 def seed(session: Session, owner_pin: str, demo: bool) -> None:
     if session.exec(select(User)).first():
         print("Database already has users; nothing to do.")
@@ -103,6 +133,7 @@ def seed(session: Session, owner_pin: str, demo: bool) -> None:
                     session.add(Modifier(menu_item_id=item.id, name=mod_name, price_delta=delta))
         session.flush()
         seed_inventory(session, branch)
+        seed_attendance(session, branch)
     session.commit()
     print("Seeded. Log in as Owner with your PIN." + (" Demo PINs: manager 2222, cashier 1111, kitchen 3333." if demo else ""))
 

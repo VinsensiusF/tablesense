@@ -8,7 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from .config import settings
 from .db import init_db
 from .deps import LoginRequired
-from .routers import admin, auth, inventory, kitchen, pos, shifts
+from .routers import admin, attendance, auth, inventory, kitchen, pos, shifts
 from .web import BASE_DIR
 
 
@@ -27,7 +27,7 @@ app.add_middleware(
     max_age=12 * 60 * 60,
 )
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-for module in (auth, pos, kitchen, shifts, admin, inventory):
+for module in (auth, pos, kitchen, shifts, admin, inventory, attendance):
     app.include_router(module.router)
 
 
