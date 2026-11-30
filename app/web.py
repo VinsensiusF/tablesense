@@ -19,7 +19,9 @@ def format_qty(value) -> str:
     return f"{d:f}"
 
 
-templates.env.globals.update(money=format_money, qty=format_qty, settings=settings)
+from .timeutil import fmt, hm  # noqa: E402
+
+templates.env.globals.update(money=format_money, qty=format_qty, settings=settings, fmt=fmt, hm=hm)
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:

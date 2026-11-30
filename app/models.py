@@ -1,5 +1,5 @@
 """Database tables. Money columns are integers in minor units (see app/money.py)."""
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from decimal import Decimal
 from enum import Enum
 
@@ -56,6 +56,7 @@ class User(SQLModel, table=True):
     pin_hash: str
     # None = can work in every branch (typical for the owner)
     branch_id: int | None = Field(default=None, foreign_key="branch.id")
+    hourly_rate: int = 0  # minor units, for labor-cost reports
     active: bool = True
 
 
@@ -237,3 +238,40 @@ class PurchaseOrderLine(SQLModel, table=True):
     ingredient_id: int = Field(foreign_key="ingredient.id")
     quantity: Decimal = Field(max_digits=14, decimal_places=3)
     line_cost: int = 0  # total for this line, minor units
+
+
+# --------------------------------------------------------------- attendance
+#
+# Times are stored in UTC and shown in the restaurant's timezone (TS_TIMEZONE).
+
+
+class TimeEntry(SQLModel, table=True):
+    """One clock-in to clock-out stretch of work."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    branch_id: int = Field(foreign_key="branch.id", index=True)
+    clock_in: datetime = Field(default_factory=utcnow, index=True)
+    clock_out: datetime | None = None
+    note: str = ""
+    edited_by: int | None = Field(default=None, foreign_key="user.id")
+    edit_reason: str = ""
+
+
+class BreakEntry(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    time_entry_id: int = Field(foreign_key="timeentry.id", index=True)
+    start: datetime = Field(default_factory=utcnow)
+    end: datetime | None = None
+
+
+class ScheduledShift(SQLModel, table=True):
+    """A rostered shift in local time. end < start means it ends after midnight."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    branch_id: int = Field(foreign_key="branch.id", index=True)
+    day: date = Field(index=True)
+    start: time
+    end: time
+    note: str = ""

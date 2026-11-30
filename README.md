@@ -2,7 +2,7 @@
 
 **An AI-powered point of sale for restaurants.** It covers table service, the kitchen display, cash shifts and multi-branch back-office, built with Python and designed to grow into inventory, staff attendance, financial reporting and AI insights.
 
-> Status: **Phase 2 of 6.** Core sales and inventory are done: tables, orders, split payments, receipts, cash drawer reconciliation, recipe-based stock deduction, purchasing and food-cost tracking.
+> Status: **Phase 3 of 6.** Core sales, inventory and staff attendance are done: tables, orders, split payments, receipts, cash drawer reconciliation, recipe-based stock deduction, purchasing, food-cost tracking, a PIN clock station, rosters and attendance/labor-cost reports.
 
 ![Order screen](docs/order-screen.png)
 
@@ -35,6 +35,21 @@
 
 ![Food cost](docs/food-cost.png)
 
+### Staff attendance (Phase 3)
+
+| Area | What it does |
+|---|---|
+| **Clock station** | A shared tablet at `/clock`: pick your name, enter your PIN, then clock in, start or end a break, or clock out |
+| **Roster** | A weekly shift grid per branch, with overnight shifts (18:00–02:00) and "copy last week" |
+| **Attendance report** | Hours worked (breaks excluded) against scheduled hours, late arrivals beyond a grace period, absences and attendance rate per person |
+| **Labor cost** | Hours × each person's hourly rate, ready for the labor-cost % KPI in Phase 4 |
+| **Corrections** | Managers fix forgotten punches, with a required reason; who edited and why is kept on the record |
+| **Alerts** | Shifts open for more than 16 hours are flagged as a likely missing clock-out |
+| **CSV export** | One click for payroll or a spreadsheet |
+| **Local time** | Everything is stored in UTC and shown in the restaurant's timezone (`TS_TIMEZONE`, default Asia/Jakarta) |
+
+![Attendance report](docs/attendance-report.png)
+
 ## Architecture
 
 ```
@@ -53,6 +68,7 @@ Some of the design choices:
 - **Order lines copy their name and price at sale time.** Editing the menu later never rewrites past sales or reports.
 - **Stock is a ledger, not a number.** On-hand stock is the sum of `StockMovement` rows, like a bank balance is the sum of its statement, so it never silently drifts and every number can be traced back to a sale, delivery or count.
 - **Stock may go negative.** The till never refuses a sale because a count was off; a negative balance is the signal that a recount is due.
+- **Times are stored in UTC, and people see local time.** "Late" and "today" depend on the restaurant's clock, so every conversion goes through `app/timeutil.py`, and a branch in another timezone is a config change.
 - **Business rules live in `app/services/`** and are separate from HTTP, so they're easy to test and reuse for a future API or mobile app.
 
 ## Run locally
@@ -91,12 +107,14 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 | `TS_TAX_LABEL` / `TS_TAX_RATE` | `PB1` / `0.10` | `IVA` / `0.10` |
 | `TS_TAX_INCLUSIVE` | `false` (added on top) | `true` (included in price) |
 | `TS_SERVICE_CHARGE_RATE` | `0`–`0.10` | `0` |
+| `TS_TIMEZONE` | `Asia/Jakarta` | `Europe/Madrid` |
+| `TS_LATE_GRACE_MINUTES` | `5` | `5` |
 
 ## Roadmap
 
 1. ~~Core sales~~ ✅
 2. ~~Inventory and logistics~~ ✅
-3. **Staff:** PIN clock-in/out and attendance and timesheet reports
+3. ~~Staff attendance~~ ✅
 4. **Finance and KPIs:** daily P&L, payment mix, top items, and per-branch dashboards (average ticket, food cost %, labor cost %)
 5. **AI:** "ask your sales data" in plain language, daily owner briefings, demand forecasts and reorder suggestions
 6. **Extras:** ESC/POS direct printing, offline mode and Alembic migrations

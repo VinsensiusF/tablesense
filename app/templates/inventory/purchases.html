@@ -16,7 +16,7 @@
   <thead><tr><th>#</th><th>Supplier</th><th>Status</th><th>Created</th><th class="num">Total</th></tr></thead>
   {% for po in pos %}
   <tr><td><a href="/inventory/purchases/{{ po.id }}">#{{ po.id }}</a></td><td>{{ supplier_names.get(po.supplier_id) }}</td>
-      <td><mark class="po {{ po.status.value }}">{{ po.status.value }}</mark></td><td>{{ po.created_at.strftime('%Y-%m-%d') }}</td>
+      <td><mark class="po {{ po.status.value }}">{{ po.status.value }}</mark></td><td>{{ fmt(po.created_at, '%Y-%m-%d') }}</td>
       <td class="num">{{ money(totals[po.id]) }}</td></tr>
   {% else %}<tr><td colspan="5"><em>No purchase orders yet.</em></td></tr>{% endfor %}
 </table>

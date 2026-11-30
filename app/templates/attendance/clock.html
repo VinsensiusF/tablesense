@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Clock in / out{% endblock %}
+{% block content %}
+<article class="clock">
+  <h2>{{ settings.business_name }} · {{ branch.name }}</h2>
+  <p class="clock-now" id="now"></p>
+  <form method="post" action="/clock" autocomplete="off">
+    <label>Who are you?
+      <select name="user_id" required>
+        {% for u in staff %}<option value="{{ u.id }}">{{ u.name }} · {{ {'in': '🟢 working', 'break': '🟡 on break', 'out': '⚪ off'}[states[u.id]] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>PIN<input type="password" name="pin" inputmode="numeric" pattern="[0-9]*" required autofocus></label>
+    <div class="clock-actions">
+      <button name="action" value="in">Clock in</button>
+      <button name="action" value="break_start" class="secondary">Start break</button>
+      <button name="action" value="break_end" class="secondary">End break</button>
+      <button name="action" value="out" class="contrast">Clock out</button>
+    </div>
+  </form>
+  <p class="c"><a href="/login">Staff log in →</a></p>
+</article>
+<script>
+  const el = document.getElementById('now');
+  const tick = () => el.textContent = new Date().toLocaleTimeString([], {timeZone: '{{ settings.timezone }}', hour: '2-digit', minute: '2-digit'});
+  tick(); setInterval(tick, 10000);
+</script>
+{% endblock %}

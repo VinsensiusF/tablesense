@@ -108,16 +108,36 @@ def staff(request: Request, user: User = Depends(managers), session: Session = D
 
 @router.post("/staff")
 def add_staff(request: Request, name: str = Form(...), role: Role = Form(...), pin: str = Form(...),
-              branch_id: int | None = Form(None), user: User = Depends(managers),
+              branch_id: int | None = Form(None), hourly_rate: str = Form(""), user: User = Depends(managers),
               session: Session = Depends(get_session)):
     if role == Role.owner and user.role != Role.owner:
         raise HTTPException(status_code=403, detail="Only the owner can add owners")
     if not (pin.isdigit() and 4 <= len(pin) <= 8):
         flash(request, "PIN must be 4 to 8 digits", "error")
         return back("/admin/staff")
-    session.add(User(name=name.strip(), role=role, pin_hash=hash_pin(pin), branch_id=branch_id))
+    try:
+        rate = to_minor(hourly_rate) if hourly_rate.strip() else 0
+    except MoneyError as exc:
+        flash(request, str(exc), "error")
+        return back("/admin/staff")
+    session.add(User(name=name.strip(), role=role, pin_hash=hash_pin(pin), branch_id=branch_id, hourly_rate=rate))
     session.commit()
     flash(request, f"{name} added", "success")
+    return back("/admin/staff")
+
+
+@router.post("/staff/{user_id}/rate")
+def set_rate(request: Request, user_id: int, hourly_rate: str = Form(...), user: User = Depends(managers),
+             session: Session = Depends(get_session)):
+    target = session.get(User, user_id)
+    if not target or (target.role == Role.owner and user.role != Role.owner):
+        raise HTTPException(status_code=403)
+    try:
+        target.hourly_rate = to_minor(hourly_rate or "0")
+        session.add(target)
+        session.commit()
+    except MoneyError as exc:
+        flash(request, str(exc), "error")
     return back("/admin/staff")
 
 

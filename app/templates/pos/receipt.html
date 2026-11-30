@@ -10,7 +10,7 @@
   <h2>{{ settings.business_name }}</h2>
   <p class="c">{{ branch.name }}{% if branch.address %}<br>{{ branch.address }}{% endif %}</p>
   <p>Order #{{ order.id }}{% if table %} · Table {{ table.name }}{% endif %}<br>
-     {{ (order.closed_at or order.created_at).strftime('%Y-%m-%d %H:%M') }} UTC · {{ user.name }}</p>
+     {{ fmt(order.closed_at or order.created_at, '%Y-%m-%d %H:%M') }} · {{ user.name }}</p>
   <hr>
   <table>
     {% for l in lines %}

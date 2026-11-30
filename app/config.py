@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     https_only: bool = False
 
     business_name: str = "TableSense Demo"
+    timezone: str = "Asia/Jakarta"  # restaurant local time, used for reports, rosters and receipts
+    late_grace_minutes: int = 5
     # Defaults fit an Indonesian restaurant: IDR, 10% PB1 added on top.
     # Spain example: currency=EUR, currency_decimals=2, tax_rate=0.10, tax_inclusive=true, service_charge_rate=0
     currency: str = "IDR"
