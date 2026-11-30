@@ -1,0 +1,15 @@
+<div class="kds" id="kds">
+{% for t in tickets %}
+  <article class="kds-ticket">
+    <header><strong>#{{ t.order.id }}</strong> · {{ ('Table ' ~ t.table) if t.table else t.order.order_type.value }}</header>
+    {% for l in t.lines %}
+      <div class="kds-line">
+        <span><strong>{{ l.qty }}×</strong> {{ l.name }}{% if l.modifiers %}<br><small>{{ l.modifiers }}</small>{% endif %}{% if l.note %}<br><small><em>{{ l.note }}</em></small>{% endif %}</span>
+        <button class="small" hx-post="/kitchen/lines/{{ l.id }}/ready" hx-target="#kds" hx-swap="outerHTML">Ready</button>
+      </div>
+    {% endfor %}
+  </article>
+{% else %}
+  <p><em>No tickets. Kitchen is clear.</em></p>
+{% endfor %}
+</div>

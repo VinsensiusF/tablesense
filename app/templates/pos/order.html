@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.id }}{% endblock %}
+{% block content %}
+<div class="order-layout">
+  <section class="menu">
+    <h3>{% if table %}Table {{ table.name }}{% else %}{{ order.order_type.value|capitalize }}{% endif %} · #{{ order.id }}</h3>
+    {% for c in categories %}
+      {% set cat_items = items|selectattr('category_id', 'equalto', c.id)|list %}
+      {% if cat_items %}
+      <h5>{{ c.name }}</h5>
+      <div class="grid-tiles">
+        {% for i in cat_items %}
+          {% if mods.get(i.id) %}
+          <details class="tile dropdown-tile">
+            <summary><strong>{{ i.name }}</strong><small>{{ money(i.price) }}</small></summary>
+            <form hx-post="/pos/orders/{{ order.id }}/items" hx-target="#ticket" hx-swap="outerHTML">
+              <input type="hidden" name="menu_item_id" value="{{ i.id }}">
+              {% for m in mods[i.id] %}
+                <label><input type="checkbox" name="modifier_id" value="{{ m.id }}"> {{ m.name }}{% if m.price_delta %} (+{{ money(m.price_delta) }}){% endif %}</label>
+              {% endfor %}
+              <input name="note" placeholder="Note (optional)">
+              <button class="small">Add</button>
+            </form>
+          </details>
+          {% else %}
+          <button class="tile" hx-post="/pos/orders/{{ order.id }}/items" hx-vals='{"menu_item_id": "{{ i.id }}"}'
+                  hx-target="#ticket" hx-swap="outerHTML">
+            <strong>{{ i.name }}</strong><small>{{ money(i.price) }}</small>
+          </button>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endfor %}
+  </section>
+  <aside>
+    {% include "partials/ticket.html" %}
+    {% if user.role.value in ('owner','manager') and order.status.value == 'open' %}
+    <details>
+      <summary>Manager</summary>
+      <form hx-post="/pos/orders/{{ order.id }}/discount" hx-target="#ticket" hx-swap="outerHTML" role="group">
+        <input name="amount" placeholder="Discount amount" inputmode="decimal">
+        <button class="secondary">Apply</button>
+      </form>
+      <form method="post" action="/pos/orders/{{ order.id }}/void" role="group">
+        <input name="reason" placeholder="Void reason" required>
+        <button class="contrast">Void</button>
+      </form>
+    </details>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

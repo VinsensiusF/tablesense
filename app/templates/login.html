@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<article class="login">
+  <h2>{{ settings.business_name }}</h2>
+  <form method="post" action="/login">
+    <label>Who are you?
+      <select name="user_id" required>
+        {% for u in users %}<option value="{{ u.id }}">{{ u.name }} · {{ u.role.value }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>PIN
+      <input type="password" name="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required autofocus>
+    </label>
+    <button type="submit">Log in</button>
+  </form>
+  {% if not users %}<p>No users yet. Run <code>python -m app.seed --owner-pin 1234 --demo</code>.</p>{% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Pay #{{ order.id }}{% endblock %}
+{% block content %}
+<div class="order-layout">
+  <section>
+    <h3>Payment · Order #{{ order.id }}</h3>
+    {% if not shift %}<p class="flash error">No open shift. <a href="/shifts">Open one</a> first.</p>{% endif %}
+    {% if order.status.value == 'open' %}
+    <p class="due">Balance due: <strong>{{ money(balance) }}</strong></p>
+    <form method="post" action="/pos/orders/{{ order.id }}/payments">
+      <fieldset class="methods">
+        {% for m in methods %}
+          <label><input type="radio" name="method" value="{{ m.value }}" {% if loop.first %}checked{% endif %}> {{ m.value|upper }}</label>
+        {% endfor %}
+      </fieldset>
+      <label>Amount to charge (lower it to split the bill)
+        <input name="amount" value="{{ money(balance, False) }}" inputmode="decimal" required>
+      </label>
+      <label>Cash tendered (cash only, optional)
+        <input name="tendered" inputmode="decimal" placeholder="e.g. {{ money(balance, False) }}">
+      </label>
+      <button type="submit">Take payment</button>
+    </form>
+    {% else %}
+      <p>Order is {{ order.status.value }}. <a href="/pos/orders/{{ order.id }}/receipt">View receipt</a></p>
+    {% endif %}
+    <p><a href="/pos/orders/{{ order.id }}">← Back to order</a></p>
+  </section>
+  <aside>
+    <h4>Payments</h4>
+    <table>
+      {% for p in payments %}
+        <tr><td>{{ p.method.value|upper }}</td><td class="num">{{ money(p.amount) }}</td></tr>
+      {% else %}<tr><td><em>None yet</em></td></tr>{% endfor %}
+      <tr class="total"><td>Total</td><td class="num">{{ money(order.total) }}</td></tr>
+    </table>
+  </aside>
+</div>
+{% endblock %}

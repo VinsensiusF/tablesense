@@ -1,0 +1,216 @@
+from datetime import datetime, timezone
+
+from sqlmodel import Session, func, select
+
+from ..config import settings
+from ..models import (
+    KitchenStatus,
+    MenuItem,
+    Modifier,
+    Order,
+    OrderItem,
+    OrderStatus,
+    OrderType,
+    Payment,
+    PaymentMethod,
+    Shift,
+    User,
+)
+from ..money import compute_totals
+from .errors import POSError
+
+
+def lines(session: Session, order: Order) -> list[OrderItem]:
+    return list(session.exec(select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.id)))
+
+
+def paid_amount(session: Session, order: Order) -> int:
+    total = session.exec(select(func.sum(Payment.amount)).where(Payment.order_id == order.id)).one()
+    return total or 0
+
+
+def balance(session: Session, order: Order) -> int:
+    return order.total - paid_amount(session, order)
+
+
+def _ensure_open(order: Order) -> None:
+    if order.status != OrderStatus.open:
+        raise POSError(f"Order #{order.id} is {order.status.value} and can't be changed")
+
+
+def recalc(session: Session, order: Order) -> None:
+    line_total = sum(i.unit_price * i.qty for i in lines(session, order))
+    order.discount = min(order.discount, line_total)
+    order.subtotal, order.service_charge, order.tax, order.total = compute_totals(
+        line_total, order.discount, settings.tax_rate, settings.tax_inclusive, settings.service_charge_rate
+    )
+    session.add(order)
+
+
+def open_table_order(session: Session, table_id: int) -> Order | None:
+    return session.exec(
+        select(Order).where(Order.table_id == table_id, Order.status == OrderStatus.open)
+    ).first()
+
+
+def create_order(
+    session: Session, user: User, branch_id: int, order_type: OrderType, table_id: int | None = None, guests: int = 1
+) -> Order:
+    if order_type == OrderType.dine_in:
+        if table_id is None:
+            raise POSError("Dine-in orders need a table")
+        existing = open_table_order(session, table_id)
+        if existing:
+            return existing  # a table holds one open bill at a time
+    order = Order(
+        branch_id=branch_id,
+        table_id=table_id if order_type == OrderType.dine_in else None,
+        user_id=user.id,
+        order_type=order_type,
+        guests=max(guests, 1),
+    )
+    session.add(order)
+    session.commit()
+    session.refresh(order)
+    return order
+
+
+def add_item(
+    session: Session, order: Order, item: MenuItem, modifier_ids: list[int] | None = None, qty: int = 1, note: str = ""
+) -> OrderItem:
+    _ensure_open(order)
+    if not item.active:
+        raise POSError(f"{item.name} is not available")
+    if qty < 1:
+        raise POSError("Quantity must be at least 1")
+    mods: list[Modifier] = []
+    if modifier_ids:
+        mods = list(
+            session.exec(
+                select(Modifier).where(Modifier.id.in_(modifier_ids), Modifier.menu_item_id == item.id).order_by(Modifier.id)
+            )
+        )
+    unit_price = item.price + sum(m.price_delta for m in mods)
+    mod_text = ", ".join(m.name for m in mods)
+    note = note.strip()
+
+    # Same dish, same options, not yet sent to the kitchen: bump the quantity instead of a new line.
+    line = session.exec(
+        select(OrderItem).where(
+            OrderItem.order_id == order.id,
+            OrderItem.menu_item_id == item.id,
+            OrderItem.modifiers == mod_text,
+            OrderItem.note == note,
+            OrderItem.kitchen_status == KitchenStatus.new,
+        )
+    ).first()
+    if line:
+        line.qty += qty
+    else:
+        line = OrderItem(
+            order_id=order.id, menu_item_id=item.id, name=item.name, modifiers=mod_text,
+            unit_price=unit_price, qty=qty, note=note,
+        )
+    session.add(line)
+    session.flush()
+    recalc(session, order)
+    session.commit()
+    session.refresh(line)
+    return line
+
+
+def change_qty(session: Session, order: Order, line_id: int, delta: int) -> None:
+    _ensure_open(order)
+    line = session.get(OrderItem, line_id)
+    if not line or line.order_id != order.id:
+        raise POSError("Line not found")
+    if paid_amount(session, order) and delta < 0:
+        raise POSError("This bill already has payments; items can't be removed")
+    line.qty += delta
+    if line.qty <= 0:
+        session.delete(line)
+    else:
+        session.add(line)
+    session.flush()
+    recalc(session, order)
+    session.commit()
+
+
+def set_discount(session: Session, order: Order, amount: int) -> None:
+    _ensure_open(order)
+    if amount < 0:
+        raise POSError("Discount can't be negative")
+    if paid_amount(session, order):
+        raise POSError("This bill already has payments; discount can't change")
+    order.discount = amount
+    recalc(session, order)
+    session.commit()
+
+
+def send_to_kitchen(session: Session, order: Order) -> int:
+    _ensure_open(order)
+    count = 0
+    for line in lines(session, order):
+        if line.kitchen_status == KitchenStatus.new:
+            line.kitchen_status = KitchenStatus.sent
+            session.add(line)
+            count += 1
+    session.commit()
+    return count
+
+
+def take_payment(
+    session: Session,
+    order: Order,
+    shift: Shift | None,
+    user: User,
+    method: PaymentMethod,
+    amount: int,
+    tendered: int | None = None,
+) -> Payment:
+    """Apply a (possibly partial) payment. Several payments = split bill."""
+    _ensure_open(order)
+    if shift is None or shift.closed_at is not None or shift.branch_id != order.branch_id:
+        raise POSError("Open a cash shift before taking payments")
+    if not lines(session, order):
+        raise POSError("The bill is empty")
+    due = balance(session, order)
+    if amount <= 0:
+        raise POSError("Amount must be greater than zero")
+    if amount > due:
+        raise POSError("Amount is more than the remaining balance")
+
+    change = 0
+    if method == PaymentMethod.cash:
+        tendered = amount if tendered is None else tendered
+        if tendered < amount:
+            raise POSError("Cash tendered is less than the amount")
+        change = tendered - amount
+    else:
+        tendered = amount
+
+    payment = Payment(
+        order_id=order.id, shift_id=shift.id, user_id=user.id, method=method,
+        amount=amount, tendered=tendered, change=change,
+    )
+    session.add(payment)
+    if amount == due:
+        order.status = OrderStatus.paid
+        order.closed_at = datetime.now(timezone.utc)
+        session.add(order)
+    session.commit()
+    session.refresh(payment)
+    return payment
+
+
+def void_order(session: Session, order: Order, reason: str) -> None:
+    _ensure_open(order)
+    if paid_amount(session, order):
+        raise POSError("Orders with payments can't be voided")
+    if not reason.strip():
+        raise POSError("A reason is required to void an order")
+    order.status = OrderStatus.void
+    order.void_reason = reason.strip()
+    order.closed_at = datetime.now(timezone.utc)
+    session.add(order)
+    session.commit()

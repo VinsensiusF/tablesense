@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Floor{% endblock %}
+{% block content %}
+{% if not shift %}<p class="flash error">No cash shift open. <a href="/shifts">Open a shift</a> before taking payments.</p>{% endif %}
+<div class="floor-head">
+  <h3>Tables</h3>
+  <form method="post" action="/pos/orders" class="inline">
+    <input type="hidden" name="order_type" value="takeaway">
+    <button>+ Takeaway</button>
+  </form>
+  <form method="post" action="/pos/orders" class="inline">
+    <input type="hidden" name="order_type" value="delivery">
+    <button class="secondary">+ Delivery</button>
+  </form>
+</div>
+<div class="grid-tiles">
+  {% for t in tables %}
+    {% set o = by_table.get(t.id) %}
+    <form method="post" action="/pos/orders">
+      <input type="hidden" name="order_type" value="dine_in">
+      <input type="hidden" name="table_id" value="{{ t.id }}">
+      <button class="tile {{ 'busy' if o else 'free' }}">
+        <strong>{{ t.name }}</strong>
+        <small>{% if o %}#{{ o.id }} · {{ money(o.total) }}{% else %}{{ t.seats }} seats · free{% endif %}</small>
+      </button>
+    </form>
+  {% else %}
+    <p>No tables yet. {% if user.role.value in ('owner','manager') %}<a href="/admin/tables">Add tables</a>{% endif %}</p>
+  {% endfor %}
+</div>
+{% if other_orders %}
+<h3>Takeaway &amp; delivery</h3>
+<div class="grid-tiles">
+  {% for o in other_orders %}
+    <a class="tile busy" href="/pos/orders/{{ o.id }}"><strong>#{{ o.id }}</strong><small>{{ o.order_type.value }} · {{ money(o.total) }}</small></a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Staff{% endblock %}
+{% block content %}
+<h3>Staff</h3>
+<form method="post" action="/admin/staff" role="group">
+  <input name="name" placeholder="Name" required>
+  <select name="role">{% for r in roles %}<option value="{{ r.value }}">{{ r.value }}</option>{% endfor %}</select>
+  <select name="branch_id">
+    {% if user.role.value == 'owner' %}<option value="">All branches</option>{% endif %}
+    {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+  </select>
+  <input name="pin" placeholder="PIN (4-8 digits)" inputmode="numeric" required>
+  <button>Add</button>
+</form>
+<table>
+  <thead><tr><th>Name</th><th>Role</th><th>Branch</th><th></th></tr></thead>
+  {% for u in users %}
+  <tr>
+    <td>{{ u.name }}</td><td>{{ u.role.value }}</td><td>{{ branch_names.get(u.branch_id, 'All') }}</td>
+    <td>{% if u.id != user.id %}<form method="post" action="/admin/staff/{{ u.id }}/toggle"><button class="small outline">{{ 'Disable' if u.active else 'Enable' }}</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% if user.role.value == 'owner' %}
+<h4>Branches</h4>
+<ul>{% for b in branches %}<li>{{ b.name }}{% if b.address %} · {{ b.address }}{% endif %}</li>{% endfor %}</ul>
+<form method="post" action="/admin/branches" role="group">
+  <input name="name" placeholder="Branch name" required>
+  <input name="address" placeholder="Address">
+  <button>Add branch</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Shift{% endblock %}
+{% block content %}
+<h3>Cash shift · {{ branch.name }}</h3>
+{% if shift %}
+<article>
+  <p>Open since {{ shift.opened_at.strftime('%Y-%m-%d %H:%M') }} UTC · Opening float {{ money(shift.opening_float) }}</p>
+  <table>
+    {% for m, amt in summary.by_method.items() %}<tr><td>{{ m|upper }}</td><td class="num">{{ money(amt) }}</td></tr>{% endfor %}
+    <tr class="total"><td>Takings ({{ summary.orders }} orders)</td><td class="num">{{ money(summary.takings) }}</td></tr>
+    <tr><td>Expected cash in drawer</td><td class="num">{{ money(summary.expected_cash) }}</td></tr>
+  </table>
+  {% if summary.open_orders %}<p class="flash error">{{ summary.open_orders }} order(s) still open.</p>{% endif %}
+  <form method="post" action="/shifts/close" role="group">
+    <input name="counted_cash" placeholder="Counted cash" inputmode="decimal" required>
+    <button>Close shift</button>
+  </form>
+</article>
+{% else %}
+<article>
+  <form method="post" action="/shifts/open" role="group">
+    <input name="opening_float" placeholder="Opening float (cash in drawer)" inputmode="decimal">
+    <button>Open shift</button>
+  </form>
+</article>
+{% endif %}
+{% if recent %}
+<h4>Recent shifts</h4>
+<table>
+  <thead><tr><th>Closed</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Variance</th></tr></thead>
+  {% for s in recent %}
+  <tr><td>{{ s.closed_at.strftime('%Y-%m-%d %H:%M') }}</td><td class="num">{{ money(s.expected_cash) }}</td>
+      <td class="num">{{ money(s.counted_cash) }}</td><td class="num">{{ money(s.counted_cash - s.expected_cash) }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

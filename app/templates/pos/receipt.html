@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt #{{ order.id }}</title>
+<link rel="stylesheet" href="/static/receipt.css">
+</head>
+<body>
+<div class="receipt">
+  <h2>{{ settings.business_name }}</h2>
+  <p class="c">{{ branch.name }}{% if branch.address %}<br>{{ branch.address }}{% endif %}</p>
+  <p>Order #{{ order.id }}{% if table %} · Table {{ table.name }}{% endif %}<br>
+     {{ (order.closed_at or order.created_at).strftime('%Y-%m-%d %H:%M') }} UTC · {{ user.name }}</p>
+  <hr>
+  <table>
+    {% for l in lines %}
+    <tr><td>{{ l.qty }}× {{ l.name }}{% if l.modifiers %}<br><small>{{ l.modifiers }}</small>{% endif %}</td>
+        <td class="r">{{ money(l.unit_price * l.qty, False) }}</td></tr>
+    {% endfor %}
+  </table>
+  <hr>
+  <table>
+    {% if order.discount %}<tr><td>Discount</td><td class="r">−{{ money(order.discount, False) }}</td></tr>{% endif %}
+    <tr><td>Subtotal</td><td class="r">{{ money(order.subtotal, False) }}</td></tr>
+    {% if order.service_charge %}<tr><td>Service</td><td class="r">{{ money(order.service_charge, False) }}</td></tr>{% endif %}
+    <tr><td>{{ settings.tax_label }}{% if settings.tax_inclusive %} (incl.){% endif %}</td><td class="r">{{ money(order.tax, False) }}</td></tr>
+    <tr class="b"><td>TOTAL</td><td class="r">{{ money(order.total) }}</td></tr>
+    {% for p in payments %}<tr><td>{{ p.method.value|upper }}</td><td class="r">{{ money(p.tendered if p.method.value == 'cash' else p.amount, False) }}</td></tr>{% endfor %}
+    {% if change %}<tr><td>Change</td><td class="r">{{ money(change, False) }}</td></tr>{% endif %}
+  </table>
+  <hr>
+  <p class="c">{% if order.status.value == 'void' %}*** VOID ***{% else %}Terima kasih! Thank you!{% endif %}</p>
+</div>
+<p class="noprint c"><button onclick="window.print()">Print</button> <a href="/pos">Back to floor</a></p>
+</body>
+</html>

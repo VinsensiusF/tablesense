@@ -1,0 +1,37 @@
+:root { --pico-font-size: 95%; }
+.topbar { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .5rem 1rem;
+          border-bottom: 1px solid var(--pico-muted-border-color); flex-wrap: wrap; }
+.topbar nav { display: flex; gap: 1rem; }
+.topbar .brand { font-weight: 700; text-decoration: none; }
+.topbar .who { display: flex; gap: .75rem; align-items: center; }
+form.inline { display: inline; margin: 0; }
+form.inline select, .topbar button { margin: 0; padding: .25rem .5rem; width: auto; }
+button.small, a.small { padding: .2rem .55rem; font-size: .85rem; width: auto; margin: 0; }
+.flash { padding: .5rem .75rem; border-radius: .4rem; background: #eef4ff; }
+.flash.error { background: #fdecec; color: #8a1c1c; }
+.flash.success { background: #e8f7ee; color: #1b6b3a; }
+.floor-head { display: flex; gap: .75rem; align-items: center; }
+.floor-head h3 { margin: 0 auto 0 0; }
+.grid-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; margin-bottom: 1rem; align-items: start; }
+.grid-tiles form { margin: 0; }
+.tile { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 80px; margin: 0;
+        padding: .6rem; text-align: left; text-decoration: none; border-radius: .5rem; }
+.tile.free { background: #f2f7f2; color: #1b4d2b; border-color: #b9d9c1; }
+.tile.busy { background: #fff4e0; color: #7a4a00; border: 1px solid #f0c674; }
+.dropdown-tile { border: 1px solid var(--pico-muted-border-color); }
+.dropdown-tile summary { list-style: none; display: flex; flex-direction: column; }
+.order-layout { display: grid; grid-template-columns: 1fr 380px; gap: 1.5rem; }
+@media (max-width: 900px) { .order-layout { grid-template-columns: 1fr; } }
+.ticket { position: sticky; top: 1rem; }
+.ticket td.qty { white-space: nowrap; }
+.num, td.num { text-align: right; white-space: nowrap; }
+tr.total td { font-weight: 700; }
+.actions { display: flex; gap: .5rem; }
+.actions > * { flex: 1; }
+mark.sent { background: #fff1b8; } mark.ready { background: #c8f0d2; }
+.methods { display: flex; gap: 1rem; flex-wrap: wrap; }
+.due { font-size: 1.3rem; }
+.login { max-width: 380px; margin: 4rem auto; }
+.kds { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+.kds-line { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .3rem 0;
+            border-bottom: 1px dashed var(--pico-muted-border-color); }

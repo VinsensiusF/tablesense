@@ -1,0 +1,8 @@
+/* Sized for 80mm thermal printers; most print fine from the browser. */
+body { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; margin: 0; }
+.receipt { width: 72mm; margin: 0 auto; padding: 4mm 0; }
+h2, .c { text-align: center; } h2 { margin: 0 0 4px; font-size: 16px; }
+table { width: 100%; border-collapse: collapse; } td { vertical-align: top; padding: 1px 0; }
+.r { text-align: right; white-space: nowrap; } .b td { font-weight: 700; font-size: 14px; }
+hr { border: 0; border-top: 1px dashed #000; }
+@media print { .noprint { display: none; } @page { margin: 0; size: 80mm auto; } }
