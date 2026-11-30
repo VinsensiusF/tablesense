@@ -60,3 +60,29 @@ table.roster td { vertical-align: top; min-width: 90px; }
 .kpis article { margin: 0; padding: .75rem 1rem; } .kpis small { display: block; color: var(--pico-muted-color); }
 .kpis strong { font-size: 1.4rem; }
 table.entries { margin: .5rem 0 0; font-size: .9rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+.filters select { width: auto; margin: 0; padding: .35rem 2rem .35rem .6rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip { width: auto; margin: 0; padding: .3rem .7rem; font-size: .85rem; border-radius: 999px;
+        background: transparent; color: #374151; border: 1px solid #d0d5dd; }
+.chip.on { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: transparent; }
+.custom-range { margin: 0; } .custom-range summary { font-size: .85rem; }
+.custom-range input { width: auto; display: inline-block; margin: .25rem 0; padding: .25rem .4rem; height: auto; }
+.kpis { margin-bottom: .75rem; }
+.delta { display: block; font-size: .8rem; margin-top: .15rem; }
+.delta.good { color: #1b6b3a; } .delta.bad { color: #b42318; } .delta.flat { color: var(--pico-muted-color); }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; }
+@media (max-width: 520px) { .report-grid { grid-template-columns: 1fr; } }
+.report-grid article { margin: 0 0 1rem; } .report-grid header { display: flex; justify-content: space-between; align-items: baseline; }
+.chart { margin: 0; } .chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-svg .grid { stroke: #e3e6ea; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-svg .tick { fill: #6b7280; font-size: 11px; }
+.chart-svg .bar path { fill: #2a6fdb; } .chart-svg .bar .hit { fill: transparent; }
+.chart-svg .bar:hover path { fill: #1c4fa8; } .chart-svg .bar:hover .hit { fill: rgba(42, 111, 219, .06); }
+.chart-empty { padding: 3rem 0; text-align: center; }
+table.pnl tr.sub td { font-weight: 600; border-top: 1px solid var(--pico-muted-border-color); }
+.small-note { font-size: .85rem; }
+.hbar { display: grid; grid-template-columns: 90px 1fr 150px; gap: .6rem; align-items: center; margin: .35rem 0; }
+.hbar .track { height: 12px; background: #eef1f4; border-radius: 4px; overflow: hidden; }
+.hbar .fill { height: 100%; background: #2a6fdb; border-radius: 0 4px 4px 0; }
+.kpi-table td, .kpi-table th { white-space: nowrap; }

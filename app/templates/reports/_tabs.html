@@ -1,0 +1,5 @@
+<nav class="tabs">
+  <a href="/reports" {% if tab == 'dash' %}aria-current="page"{% endif %}>Financial summary</a>
+  <a href="/reports/branches" {% if tab == 'branches' %}aria-current="page"{% endif %}>Branch KPIs</a>
+  <a href="/reports/expenses" {% if tab == 'expenses' %}aria-current="page"{% endif %}>Expenses</a>
+</nav>

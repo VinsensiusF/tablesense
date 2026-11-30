@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "reports/_macros.html" import column_chart, delta, pct, filters with context %}
+{% set tab = 'dash' %}
+{% block title %}Financial summary{% endblock %}
+{% block content %}
+{% include "reports/_tabs.html" %}
+{{ filters('/reports', period, periods, branch_key, branches_all) }}
+<h3>{{ scope|map(attribute='name')|join(', ') if scope|length < 4 else 'All branches' }} <small class="muted">{{ range_text }} · vs previous {{ s.days }} day{{ 's' if s.days > 1 }}</small></h3>
+
+<div class="kpis">
+  <article><small>Net sales</small><strong>{{ money(s.net_sales) }}</strong>{{ delta(s.net_sales, prev.net_sales) }}</article>
+  <article><small>Orders</small><strong>{{ s.orders }}</strong>{{ delta(s.orders, prev.orders) }}</article>
+  <article><small>Average ticket</small><strong>{{ money(s.avg_ticket|round|int) if s.avg_ticket else '—' }}</strong>{{ delta(s.avg_ticket, prev.avg_ticket) }}</article>
+  <article><small>Operating profit</small><strong class="{{ 'neg' if s.operating_profit < 0 }}">{{ money(s.operating_profit) }}</strong>{{ delta(s.operating_profit, prev.operating_profit) }}</article>
+</div>
+<div class="kpis">
+  <article><small>Food cost %</small><strong>{{ pct(s.food_cost_pct) }}</strong>{{ delta(s.food_cost_pct, prev.food_cost_pct, True, True) }}</article>
+  <article><small>Labor cost %</small><strong>{{ pct(s.labor_cost_pct) }}</strong>{{ delta(s.labor_cost_pct, prev.labor_cost_pct, True, True) }}</article>
+  <article><small>Prime cost % <span class="muted" title="Food + labor as % of net sales. Healthy restaurants stay under ~60–65%.">ⓘ</span></small>
+    <strong class="{{ 'neg' if s.prime_cost_pct and s.prime_cost_pct > 65 }}">{{ pct(s.prime_cost_pct) }}</strong>{{ delta(s.prime_cost_pct, prev.prime_cost_pct, True, True) }}</article>
+  <article><small>Sales per labor hour</small><strong>{{ money(s.sales_per_labor_hour|round|int) if s.sales_per_labor_hour else '—' }}</strong>{{ delta(s.sales_per_labor_hour, prev.sales_per_labor_hour) }}</article>
+</div>
+{% if s.recipe_coverage is not none and s.recipe_coverage < 90 %}
+<p class="flash">Only {{ s.recipe_coverage|round|int }}% of sales come from dishes with a recipe, so food cost is understated. <a href="/inventory/recipes">Complete recipes</a></p>
+{% endif %}
+
+<div class="report-grid">
+  <article>
+    <header><strong>Net sales by day</strong></header>
+    {{ column_chart(daily_chart, 'Net sales by day') }}
+    <details><summary>Table</summary><table>{% for d, v in s.by_day.items() %}<tr><td>{{ d.strftime('%a %d %b') }}</td><td class="num">{{ money(v) }}</td></tr>{% endfor %}</table></details>
+  </article>
+  <article>
+    <header><strong>Net sales by hour</strong> <small class="muted">busiest times, {{ settings.timezone }}</small></header>
+    {{ column_chart(hourly_chart, 'Net sales by hour of day') }}
+    <details><summary>Table</summary><table>{% for h, v in s.by_hour.items() if v %}<tr><td>{{ '%02d:00'|format(h) }}</td><td class="num">{{ money(v) }}</td></tr>{% endfor %}</table></details>
+  </article>
+</div>
+
+<div class="report-grid">
+  <article>
+    <header><strong>Profit &amp; loss</strong> <a href="/reports/pnl.csv?period={{ period }}&branch={{ branch_key }}{% if period == 'custom' %}&start={{ s.start }}&end={{ s.end }}{% endif %}" class="small">CSV</a></header>
+    <table class="pnl">
+      <tr class="total"><td>Net sales</td><td class="num">{{ money(s.net_sales, False) }}</td><td class="num muted">100%</td></tr>
+      <tr><td>Cost of goods sold <small class="muted">(recipes)</small></td><td class="num">−{{ money(s.cogs, False) }}</td><td class="num muted">{{ pct(s.food_cost_pct) }}</td></tr>
+      <tr class="sub"><td>Gross profit</td><td class="num">{{ money(s.gross_profit, False) }}</td><td></td></tr>
+      <tr><td>Waste</td><td class="num">{{ ("−" ~ money(s.waste_cost, False)) if s.waste_cost else "0" }}</td><td></td></tr>
+      <tr><td>Labor <small class="muted">({{ hm(s.labor_minutes) }})</small></td><td class="num">−{{ money(s.labor_cost, False) }}</td><td class="num muted">{{ pct(s.labor_cost_pct) }}</td></tr>
+      {% for cat, amt in s.expenses_by_category.items() %}
+      <tr><td>{{ cat|capitalize }}</td><td class="num">−{{ money(amt, False) }}</td><td></td></tr>
+      {% endfor %}
+      <tr class="total"><td>Operating profit</td><td class="num {{ 'neg' if s.operating_profit < 0 }}">{{ money(s.operating_profit) }}</td><td class="num muted">{{ pct(s.operating_margin) }}</td></tr>
+    </table>
+    <p class="muted small-note">Also collected: tax {{ money(s.tax) }} · service {{ money(s.service_charge) }} · discounts given {{ money(s.discounts) }} · {{ s.voids }} voided order(s) worth {{ money(s.void_value) }}.
+      {% if not s.expenses %}<a href="/reports/expenses">Add rent, utilities…</a> to complete the P&amp;L.{% endif %}</p>
+  </article>
+  <article>
+    <header><strong>Top dishes</strong></header>
+    <table>
+      <thead><tr><th>Dish</th><th class="num">Sold</th><th class="num">Revenue</th></tr></thead>
+      {% for i in s.top_items %}
+      <tr><td>{{ i.name }}</td><td class="num">{{ i.qty }}</td><td class="num">{{ money(i.revenue, False) }}</td></tr>
+      {% else %}<tr><td colspan="3"><em>No sales yet.</em></td></tr>{% endfor %}
+    </table>
+  </article>
+</div>
+
+<div class="report-grid">
+  <article>
+    <header><strong>Payment mix</strong></header>
+    {% set pay_total = s.by_method.values()|sum %}
+    {% for m, amt in s.by_method.items() %}
+      <div class="hbar"><span>{{ m|upper }}</span>
+        <div class="track"><div class="fill" style="width: {{ (amt / pay_total * 100) if pay_total else 0 }}%"></div></div>
+        <span class="num">{{ money(amt, False) }} <small class="muted">{{ ((amt / pay_total * 100) if pay_total else 0)|round|int }}%</small></span></div>
+    {% else %}<p><em>No payments.</em></p>{% endfor %}
+  </article>
+  <article>
+    <header><strong>Dine-in vs takeaway</strong></header>
+    <table>
+      <thead><tr><th>Type</th><th class="num">Orders</th><th class="num">Net sales</th><th class="num">Avg ticket</th></tr></thead>
+      {% for t, v in s.by_type.items() if v.orders %}
+      <tr><td>{{ t|replace('_', '-')|capitalize }}</td><td class="num">{{ v.orders }}</td><td class="num">{{ money(v.net, False) }}</td>
+          <td class="num">{{ money((v.net / v.orders)|round|int, False) }}</td></tr>
+      {% else %}<tr><td colspan="4"><em>No orders.</em></td></tr>{% endfor %}
+    </table>
+    <p class="muted small-note">{{ s.covers }} dine-in guests{% if s.covers %} · {{ money((s.by_type['dine_in'].net / s.covers)|round|int) }} per guest{% endif %}</p>
+  </article>
+</div>
+{% endblock %}

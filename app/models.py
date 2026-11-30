@@ -275,3 +275,30 @@ class ScheduledShift(SQLModel, table=True):
     start: time
     end: time
     note: str = ""
+
+
+# ----------------------------------------------------------------- expenses
+
+
+class ExpenseCategory(str, Enum):
+    rent = "rent"
+    utilities = "utilities"  # electricity, water, gas, internet
+    salaries = "salaries"  # fixed monthly pay not tracked by the clock
+    supplies = "supplies"  # packaging, cleaning, non-recipe items
+    marketing = "marketing"
+    maintenance = "maintenance"
+    fees = "fees"  # card/QR processing, delivery-app commission, bank
+    other = "other"
+
+
+class Expense(SQLModel, table=True):
+    """Operating costs outside recipes and the time clock, for the P&L."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    branch_id: int = Field(foreign_key="branch.id", index=True)
+    day: date = Field(index=True)
+    category: ExpenseCategory
+    amount: int  # minor units
+    note: str = ""
+    user_id: int | None = Field(default=None, foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)

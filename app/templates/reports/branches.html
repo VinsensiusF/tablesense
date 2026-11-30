@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "reports/_macros.html" import pct, filters with context %}
+{% set tab = 'branches' %}
+{% block title %}Branch KPIs{% endblock %}
+{% block content %}
+{% include "reports/_tabs.html" %}
+{{ filters('/reports/branches', period, periods) }}
+<h3>Branch KPIs <small class="muted">{{ range_text }}</small></h3>
+<div class="table-scroll">
+<table class="striped kpi-table">
+  <thead><tr>
+    <th>Branch</th><th class="num">Net sales</th><th class="num">vs prev</th><th class="num">Orders</th><th class="num">Avg ticket</th>
+    <th class="num">Covers</th><th class="num" title="Recipe cost ÷ net sales">Food %</th><th class="num" title="Labor cost ÷ net sales">Labor %</th>
+    <th class="num" title="(Food + labor) ÷ net sales">Prime %</th><th class="num">Sales / labor hr</th><th class="num">Operating profit</th>
+  </tr></thead>
+  {% for r in rows %}{% set s = r.s %}
+  <tr>
+    <td><a href="/reports?period={{ period }}&branch={{ r.branch.id }}{% if period == 'custom' %}&start={{ start }}&end={{ end }}{% endif %}">{{ r.branch.name }}</a></td>
+    <td class="num">{{ money(s.net_sales, False) }}</td>
+    <td class="num">{% if r.sales_change is not none %}<span class="delta {{ 'good' if r.sales_change > 0 else ('bad' if r.sales_change < 0 else 'flat') }}">{{ '▲' if r.sales_change > 0 else '▼' if r.sales_change < 0 else '■' }} {{ r.sales_change|abs|round(1) }}%</span>{% else %}—{% endif %}</td>
+    <td class="num">{{ s.orders }}</td>
+    <td class="num">{{ money(s.avg_ticket|round|int, False) if s.avg_ticket else '—' }}</td>
+    <td class="num">{{ s.covers }}</td>
+    <td class="num {{ 'neg' if s.food_cost_pct and s.food_cost_pct > 35 }}">{{ pct(s.food_cost_pct) }}</td>
+    <td class="num {{ 'neg' if s.labor_cost_pct and s.labor_cost_pct > 35 }}">{{ pct(s.labor_cost_pct) }}</td>
+    <td class="num {{ 'neg' if s.prime_cost_pct and s.prime_cost_pct > 65 }}">{{ pct(s.prime_cost_pct) }}</td>
+    <td class="num">{{ money(s.sales_per_labor_hour|round|int, False) if s.sales_per_labor_hour else '—' }}</td>
+    <td class="num {{ 'neg' if s.operating_profit < 0 }}">{{ money(s.operating_profit, False) }}</td>
+  </tr>
+  {% endfor %}
+  {% if rows|length > 1 %}{% set s = total %}
+  <tr class="total">
+    <td>All branches</td><td class="num">{{ money(s.net_sales, False) }}</td><td></td><td class="num">{{ s.orders }}</td>
+    <td class="num">{{ money(s.avg_ticket|round|int, False) if s.avg_ticket else '—' }}</td><td class="num">{{ s.covers }}</td>
+    <td class="num">{{ pct(s.food_cost_pct) }}</td><td class="num">{{ pct(s.labor_cost_pct) }}</td><td class="num">{{ pct(s.prime_cost_pct) }}</td>
+    <td class="num">{{ money(s.sales_per_labor_hour|round|int, False) if s.sales_per_labor_hour else '—' }}</td>
+    <td class="num">{{ money(s.operating_profit, False) }}</td>
+  </tr>
+  {% endif %}
+</table>
+</div>
+<p class="muted small-note">Red marks a figure above the usual restaurant target: food cost or labor cost above 35%, prime cost above 65%.
+Click a branch for its full financial summary.</p>
+{% endblock %}
