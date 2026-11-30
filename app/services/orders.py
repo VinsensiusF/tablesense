@@ -18,6 +18,7 @@ from ..models import (
 )
 from ..money import compute_totals
 from .errors import POSError
+from .inventory import consume_order
 
 
 def lines(session: Session, order: Order) -> list[OrderItem]:
@@ -92,6 +93,7 @@ def add_item(
         )
     unit_price = item.price + sum(m.price_delta for m in mods)
     mod_text = ", ".join(m.name for m in mods)
+    mod_ids = ",".join(str(m.id) for m in mods)
     note = note.strip()
 
     # Same dish, same options, not yet sent to the kitchen: bump the quantity instead of a new line.
@@ -109,7 +111,7 @@ def add_item(
     else:
         line = OrderItem(
             order_id=order.id, menu_item_id=item.id, name=item.name, modifiers=mod_text,
-            unit_price=unit_price, qty=qty, note=note,
+            modifier_ids=mod_ids, unit_price=unit_price, qty=qty, note=note,
         )
     session.add(line)
     session.flush()
@@ -198,6 +200,8 @@ def take_payment(
         order.status = OrderStatus.paid
         order.closed_at = datetime.now(timezone.utc)
         session.add(order)
+        # Same transaction: a sale and its stock deduction are saved together or not at all.
+        consume_order(session, order, user)
     session.commit()
     session.refresh(payment)
     return payment

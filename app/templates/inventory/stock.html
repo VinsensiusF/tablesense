@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% set tab = 'stock' %}
+{% block title %}Inventory{% endblock %}
+{% block content %}
+{% include "inventory/_tabs.html" %}
+<h3>Stock · {{ branch.name }} <small class="muted">value {{ money(total_value) }}</small></h3>
+{% set low = rows|selectattr('low')|list %}
+{% if low %}<p class="flash error">{{ low|length }} ingredient(s) at or below reorder level. <a href="/inventory/purchases">Create a purchase order</a></p>{% endif %}
+<div class="table-scroll">
+<table class="striped">
+  <thead><tr><th>Ingredient</th><th class="num">On hand</th><th class="num">Reorder at / par</th><th class="num">Avg cost / unit</th><th class="num">Value</th><th>Count</th><th>Waste</th></tr></thead>
+  <tbody>
+  {% for r in rows %}{% set i = r.ingredient %}
+    <tr class="{{ 'low' if r.low }}{{ ' negative' if r.on_hand < 0 }}">
+      <td><strong>{{ i.name }}</strong></td>
+      <td class="num">{{ qty(r.on_hand) }} {{ i.unit }}</td>
+      <td class="num">
+        <details class="inline-edit"><summary>{{ qty(i.reorder_level) }} / {{ qty(i.par_level) }}</summary>
+          <form method="post" action="/inventory/ingredients/{{ i.id }}">
+            <input name="reorder_level" type="number" step="any" min="0" value="{{ qty(i.reorder_level) }}" aria-label="Reorder level">
+            <input name="par_level" type="number" step="any" min="0" value="{{ qty(i.par_level) }}" aria-label="Par level">
+            <select name="supplier_id"><option value="">No supplier</option>{% for s in suppliers %}<option value="{{ s.id }}" {% if s.id == i.supplier_id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+            <button class="small">Save</button>
+          </form>
+        </details>
+      </td>
+      <td class="num">{{ money(i.unit_cost) }}</td>
+      <td class="num">{{ money(r.value, False) }}</td>
+      <td><form method="post" action="/inventory/ingredients/{{ i.id }}/count" role="group" class="compact">
+        <input name="counted" type="number" step="any" min="0" placeholder="counted" required><button class="small outline">Set</button></form></td>
+      <td><form method="post" action="/inventory/ingredients/{{ i.id }}/waste" role="group" class="compact">
+        <input name="quantity" type="number" step="any" min="0" placeholder="qty" required>
+        <input name="note" placeholder="why"><button class="small outline secondary">Waste</button></form></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7"><em>No ingredients yet. Add your first one below.</em></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="grid">
+<article>
+  <h5>Add ingredient</h5>
+  <form method="post" action="/inventory/ingredients">
+    <div class="grid">
+      <input name="name" placeholder="Name, e.g. Chicken thigh" required>
+      <input name="unit" placeholder="Unit (kg, l, pcs)" value="kg" required>
+    </div>
+    <div class="grid">
+      <label>Cost per unit<input name="unit_cost" inputmode="decimal" placeholder="e.g. 38.000"></label>
+      <label>Opening stock<input name="opening_stock" type="number" step="any" min="0" value="0"></label>
+    </div>
+    <div class="grid">
+      <label>Reorder at<input name="reorder_level" type="number" step="any" min="0" value="0"></label>
+      <label>Restock up to (par)<input name="par_level" type="number" step="any" min="0" value="0"></label>
+    </div>
+    <select name="supplier_id"><option value="">Supplier (optional)</option>{% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+    <button>Add ingredient</button>
+  </form>
+</article>
+{% if branches|length > 1 %}
+<article>
+  <h5>Transfer to another branch</h5>
+  <form method="post" action="/inventory/transfer">
+    <select name="ingredient_id" required>{% for r in rows %}<option value="{{ r.ingredient.id }}">{{ r.ingredient.name }} ({{ r.ingredient.unit }})</option>{% endfor %}</select>
+    <select name="to_branch_id" required>{% for b in branches if b.id != branch.id %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+    <input name="quantity" type="number" step="any" min="0" placeholder="Quantity" required>
+    <button class="secondary">Transfer</button>
+  </form>
+</article>
+{% endif %}
+</div>
+{% endblock %}

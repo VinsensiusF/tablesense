@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set tab = 'movements' %}
+{% block title %}Stock history{% endblock %}
+{% block content %}
+{% include "inventory/_tabs.html" %}
+<h3>Stock history · {{ branch.name }}</h3>
+<div class="table-scroll">
+<table class="striped">
+  <thead><tr><th>When (UTC)</th><th>Ingredient</th><th class="num">Change</th><th>Reason</th><th>Ref</th><th>Note</th></tr></thead>
+  {% for m in rows %}{% set i = ingredients[m.ingredient_id] %}
+  <tr>
+    <td>{{ m.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+    <td>{{ i.name }}</td>
+    <td class="num {{ 'neg' if m.change < 0 }}">{{ '+' if m.change > 0 }}{{ qty(m.change) }} {{ i.unit }}</td>
+    <td><mark class="reason {{ m.reason.value }}">{{ m.reason.value|replace('_', ' ') }}</mark></td>
+    <td>{% if m.order_id %}<a href="/pos/orders/{{ m.order_id }}/receipt">Order #{{ m.order_id }}</a>{% elif m.purchase_order_id %}<a href="/inventory/purchases/{{ m.purchase_order_id }}">PO #{{ m.purchase_order_id }}</a>{% endif %}</td>
+    <td>{{ m.note }}</td>
+  </tr>
+  {% else %}<tr><td colspan="6"><em>No stock movements yet.</em></td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

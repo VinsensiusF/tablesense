@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% set tab = 'recipes' %}
+{% block title %}Recipes{% endblock %}
+{% block content %}
+{% include "inventory/_tabs.html" %}
+<h3>Recipes &amp; food cost</h3>
+<p class="muted">Food cost % = ingredient cost ÷ menu price. Most restaurants aim for 25–35%.</p>
+<table class="striped">
+  <thead><tr><th>Dish</th><th class="num">Price</th><th class="num">Ingredient cost</th><th class="num">Food cost</th><th></th></tr></thead>
+  {% for r in rows %}
+  <tr>
+    <td><a href="/inventory/recipes/{{ r.item.id }}">{{ r.item.name }}</a></td>
+    <td class="num">{{ money(r.item.price, False) }}</td>
+    <td class="num">{{ money(r.cost, False) if r.lines else '—' }}</td>
+    <td class="num">{% if r.lines and r.pct is not none %}<span class="pct {{ 'bad' if r.pct > 35 else 'ok' }}">{{ r.pct|round(1) }}%</span>{% else %}<em>no recipe</em>{% endif %}</td>
+    <td><a href="/inventory/recipes/{{ r.item.id }}">Edit</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

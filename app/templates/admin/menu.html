@@ -20,7 +20,7 @@
 <table>
   {% for i in items if i.category_id == c.id %}
   <tr>
-    <td>{{ i.name }}{% for m in mods.get(i.id, []) %}<br><small>+ {{ m.name }} {{ money(m.price_delta) }}</small>{% endfor %}</td>
+    <td><a href="/inventory/recipes/{{ i.id }}" title="Recipe &amp; food cost">{{ i.name }}</a>{% for m in mods.get(i.id, []) %}<br><small>+ {{ m.name }} {{ money(m.price_delta) }}</small>{% endfor %}</td>
     <td>
       <form method="post" action="/admin/items/{{ i.id }}" role="group">
         <input name="price" value="{{ money(i.price, False) }}" inputmode="decimal">

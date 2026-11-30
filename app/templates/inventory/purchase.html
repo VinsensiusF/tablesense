@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set tab = 'purchases' %}
+{% block title %}PO #{{ po.id }}{% endblock %}
+{% block content %}
+{% include "inventory/_tabs.html" %}
+<h3>Purchase order #{{ po.id }} · {{ supplier.name }} <mark class="po {{ po.status.value }}">{{ po.status.value }}</mark></h3>
+{% if supplier.phone %}<p class="muted">{{ supplier.phone }}{% if supplier.email %} · {{ supplier.email }}{% endif %}</p>{% endif %}
+{% set editable = po.status.value in ('draft', 'ordered') %}
+<table class="striped">
+  <thead><tr><th>Ingredient</th><th class="num">Qty</th><th class="num">Line cost</th><th class="num">Per unit</th><th></th></tr></thead>
+  {% for l in lines %}{% set i = by_id[l.ingredient_id] %}
+  <tr><td>{{ i.name }}</td><td class="num">{{ qty(l.quantity) }} {{ i.unit }}</td><td class="num">{{ money(l.line_cost, False) }}</td>
+      <td class="num">{{ money(l.line_cost / l.quantity, False) }}</td>
+      <td>{% if editable %}<form method="post" action="/inventory/purchases/{{ po.id }}/lines/{{ l.id }}/delete"><button class="small outline secondary">Remove</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5"><em>No lines yet.</em></td></tr>{% endfor %}
+  <tr class="total"><td colspan="2">Total</td><td class="num">{{ money(total) }}</td><td colspan="2"></td></tr>
+</table>
+{% if editable %}
+<form method="post" action="/inventory/purchases/{{ po.id }}/lines" role="group">
+  <select name="ingredient_id" required>{% for i in ingredients %}<option value="{{ i.id }}">{{ i.name }} ({{ i.unit }})</option>{% endfor %}</select>
+  <input name="quantity" type="number" step="any" min="0" placeholder="Qty" required>
+  <input name="line_cost" inputmode="decimal" placeholder="Line total (invoice)" required>
+  <button class="small">Add line</button>
+</form>
+<div class="actions">
+  {% if po.status.value == 'draft' %}
+  <form method="post" action="/inventory/purchases/{{ po.id }}/status"><input type="hidden" name="status" value="ordered"><button class="secondary">Mark as ordered</button></form>
+  {% endif %}
+  <form method="post" action="/inventory/purchases/{{ po.id }}/status"><input type="hidden" name="status" value="received"><button>Receive into stock</button></form>
+  <form method="post" action="/inventory/purchases/{{ po.id }}/status"><input type="hidden" name="status" value="cancelled"><button class="outline contrast">Cancel</button></form>
+</div>
+<p class="muted">Receiving adds every line to stock and updates each ingredient's average cost. Check quantities and prices against the invoice first.</p>
+{% endif %}
+<p><a href="/inventory/purchases">← All purchase orders</a></p>
+{% endblock %}
