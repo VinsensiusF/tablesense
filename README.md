@@ -2,11 +2,11 @@
 
 **An AI-powered point of sale for restaurants.** It covers table service, the kitchen display, cash shifts and multi-branch back-office, built with Python and designed to grow into inventory, staff attendance, financial reporting and AI insights.
 
-> Status: **Phase 1, core sales.** It is usable for a real service: tables, orders, modifiers, split payments, receipts and cash drawer reconciliation.
+> Status: **Phase 2 of 6.** Core sales and inventory are done: tables, orders, split payments, receipts, cash drawer reconciliation, recipe-based stock deduction, purchasing and food-cost tracking.
 
 ![Order screen](docs/order-screen.png)
 
-## Features (Phase 1)
+## Features
 
 | Area | What it does |
 |---|---|
@@ -18,7 +18,22 @@
 | **Cash shifts** | Open with a float, see takings by method, and close with a counted-cash variance (over/short) |
 | **Receipts** | 80 mm thermal-printer layout, printed from the browser |
 | **Roles** | Owner, manager, cashier and kitchen with fast PIN login; manager-only discounts and voids |
-| **Multi-branch** | Branches with their own tables, staff and shifts; the owner switches between them |
+| **Multi-branch** | Branches with their own tables, staff, shifts and stock; the owner switches between them |
+
+### Inventory (Phase 2)
+
+| Area | What it does |
+|---|---|
+| **Recipes** | Each dish (and each modifier, e.g. "Extra shot") lists the ingredients one portion uses |
+| **Auto-deduct** | When a bill is fully paid, its ingredients are deducted from that branch's stock in the same transaction |
+| **Food cost %** | Ingredient cost against menu price for every dish, flagged above 35% |
+| **Stock ledger** | Every change (sale, purchase, waste, count, transfer) is a row, so on-hand stock is always explainable |
+| **Counts & waste** | Enter a physical count and the difference is booked as a correction; log waste with a reason |
+| **Purchase orders** | Draft → ordered → received; "fill with low-stock items" tops each ingredient up to its par level |
+| **Average cost** | Receiving a delivery updates each ingredient's weighted-average cost, so food cost follows real prices |
+| **Transfers** | Move stock between branches (central kitchen → outlet) |
+
+![Food cost](docs/food-cost.png)
 
 ## Architecture
 
@@ -36,6 +51,8 @@ Some of the design choices:
 - **Server-rendered HTML + HTMX instead of a React SPA.** There's one codebase, no JS build step, and a single container to deploy. HTMX swaps just the ticket panel when you tap a dish, so it still feels instant.
 - **Money is stored as integers in the currency's smallest unit.** Floats can't represent `0.1` exactly, and a POS must never be off by a rupiah or a cent.
 - **Order lines copy their name and price at sale time.** Editing the menu later never rewrites past sales or reports.
+- **Stock is a ledger, not a number.** On-hand stock is the sum of `StockMovement` rows, like a bank balance is the sum of its statement, so it never silently drifts and every number can be traced back to a sale, delivery or count.
+- **Stock may go negative.** The till never refuses a sale because a count was off; a negative balance is the signal that a recount is due.
 - **Business rules live in `app/services/`** and are separate from HTTP, so they're easy to test and reuse for a future API or mobile app.
 
 ## Run locally
@@ -44,7 +61,7 @@ Some of the design choices:
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env
-python -m app.seed --owner-pin 1234 --demo   # demo menu; PINs: manager 2222, cashier 1111, kitchen 3333
+python -m app.seed --owner-pin 1234 --demo   # demo menu, recipes and stock; PINs: manager 2222, cashier 1111, kitchen 3333
 uvicorn app.main:app --reload
 ```
 
@@ -78,7 +95,7 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 ## Roadmap
 
 1. ~~Core sales~~ ✅
-2. **Inventory and logistics:** ingredients, recipes that auto-deduct stock, suppliers, purchase orders and low-stock alerts
+2. ~~Inventory and logistics~~ ✅
 3. **Staff:** PIN clock-in/out and attendance and timesheet reports
 4. **Finance and KPIs:** daily P&L, payment mix, top items, and per-branch dashboards (average ticket, food cost %, labor cost %)
 5. **AI:** "ask your sales data" in plain language, daily owner briefings, demand forecasts and reorder suggestions

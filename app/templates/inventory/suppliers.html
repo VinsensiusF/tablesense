@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% set tab = 'suppliers' %}
+{% block title %}Suppliers{% endblock %}
+{% block content %}
+{% include "inventory/_tabs.html" %}
+<h3>Suppliers</h3>
+<form method="post" action="/inventory/suppliers" role="group">
+  <input name="name" placeholder="Name" required><input name="phone" placeholder="Phone / WhatsApp">
+  <input name="email" type="email" placeholder="Email"><input name="note" placeholder="Note (delivery days…)">
+  <button>Add</button>
+</form>
+<table class="striped">
+  <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Note</th></tr></thead>
+  {% for s in suppliers %}<tr><td>{{ s.name }}</td><td>{{ s.phone }}</td><td>{{ s.email }}</td><td>{{ s.note }}</td></tr>
+  {% else %}<tr><td colspan="4"><em>No suppliers yet.</em></td></tr>{% endfor %}
+</table>
+{% endblock %}

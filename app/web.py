@@ -9,7 +9,17 @@ from .money import format_money
 BASE_DIR = Path(__file__).resolve().parent
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-templates.env.globals.update(money=format_money, settings=settings)
+
+
+def format_qty(value) -> str:
+    """0.150 -> '0.15', 2.000 -> '2'."""
+    from decimal import Decimal
+
+    d = Decimal(str(value or 0)).normalize()
+    return f"{d:f}"
+
+
+templates.env.globals.update(money=format_money, qty=format_qty, settings=settings)
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:

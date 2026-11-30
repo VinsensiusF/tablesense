@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set tab = 'recipes' %}
+{% block title %}Recipe · {{ item.name }}{% endblock %}
+{% block content %}
+{% include "inventory/_tabs.html" %}
+<h3>{{ item.name }}</h3>
+<p>Price {{ money(item.price) }} · ingredient cost <strong>{{ money(cost) }}</strong>
+  {% if pct is not none and lines %} · food cost <span class="pct {{ 'bad' if pct > 35 else 'ok' }}">{{ pct|round(1) }}%</span>{% endif %}</p>
+
+{% macro recipe_table(lines, modifier_id=None) %}
+<table>
+  {% for l in lines %}{% set i = by_id.get(l.ingredient_id) %}
+  <tr><td>{{ i.name if i else '?' }}</td><td class="num">{{ qty(l.quantity) }} {{ i.unit if i }}</td>
+      <td class="num">{{ money(l.quantity * i.unit_cost, False) if i }}</td>
+      <td><form method="post" action="/inventory/recipes/{{ item.id }}">
+        <input type="hidden" name="ingredient_id" value="{{ l.ingredient_id }}"><input type="hidden" name="quantity" value="0">
+        {% if modifier_id %}<input type="hidden" name="modifier_id" value="{{ modifier_id }}">{% endif %}
+        <button class="small outline secondary">Remove</button></form></td></tr>
+  {% else %}<tr><td><em>No ingredients yet.</em></td></tr>{% endfor %}
+</table>
+<form method="post" action="/inventory/recipes/{{ item.id }}" role="group">
+  {% if modifier_id %}<input type="hidden" name="modifier_id" value="{{ modifier_id }}">{% endif %}
+  <select name="ingredient_id" required>{% for i in ingredients %}<option value="{{ i.id }}">{{ i.name }} ({{ i.unit }})</option>{% endfor %}</select>
+  <input name="quantity" type="number" step="any" min="0" placeholder="Qty per portion" required>
+  <button class="small">Add / update</button>
+</form>
+{% endmacro %}
+
+<article>
+  <h5>One portion uses</h5>
+  {{ recipe_table(lines) }}
+</article>
+{% for m in modifiers %}
+<article>
+  <h5>Modifier: {{ m.mod.name }} <small class="muted">adds {{ money(m.cost) }} cost, sells for +{{ money(m.mod.price_delta) }}</small></h5>
+  {{ recipe_table(m.lines, m.mod.id) }}
+</article>
+{% endfor %}
+{% if not ingredients %}<p class="flash error">Add ingredients on the <a href="/inventory">Stock</a> page first.</p>{% endif %}
+{% endblock %}

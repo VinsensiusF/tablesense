@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set tab = 'purchases' %}
+{% block title %}Purchase orders{% endblock %}
+{% block content %}
+{% include "inventory/_tabs.html" %}
+<h3>Purchase orders · {{ branch.name }}</h3>
+{% if suppliers %}
+<form method="post" action="/inventory/purchases" role="group">
+  <select name="supplier_id" required>{% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+  <label class="inline"><input type="checkbox" name="from_low_stock" value="true" {% if low %}checked{% endif %}> Fill with low-stock items</label>
+  <button>New purchase order</button>
+</form>
+{% else %}<p><a href="/inventory/suppliers">Add a supplier</a> to create purchase orders.</p>{% endif %}
+{% if low %}<p class="muted">Low now: {% for r in low %}{{ r.ingredient.name }} ({{ qty(r.on_hand) }} {{ r.ingredient.unit }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+<table class="striped">
+  <thead><tr><th>#</th><th>Supplier</th><th>Status</th><th>Created</th><th class="num">Total</th></tr></thead>
+  {% for po in pos %}
+  <tr><td><a href="/inventory/purchases/{{ po.id }}">#{{ po.id }}</a></td><td>{{ supplier_names.get(po.supplier_id) }}</td>
+      <td><mark class="po {{ po.status.value }}">{{ po.status.value }}</mark></td><td>{{ po.created_at.strftime('%Y-%m-%d') }}</td>
+      <td class="num">{{ money(totals[po.id]) }}</td></tr>
+  {% else %}<tr><td colspan="5"><em>No purchase orders yet.</em></td></tr>{% endfor %}
+</table>
+{% endblock %}

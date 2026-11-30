@@ -1,5 +1,6 @@
 """Database tables. Money columns are integers in minor units (see app/money.py)."""
 from datetime import datetime, timezone
+from decimal import Decimal
 from enum import Enum
 
 from sqlmodel import Field, SQLModel
@@ -130,6 +131,7 @@ class OrderItem(SQLModel, table=True):
     menu_item_id: int = Field(foreign_key="menuitem.id")
     name: str
     modifiers: str = ""
+    modifier_ids: str = ""  # comma-separated Modifier ids, used for stock deduction
     unit_price: int
     qty: int = 1
     note: str = ""
@@ -146,3 +148,92 @@ class Payment(SQLModel, table=True):
     tendered: int = 0  # cash handed over
     change: int = 0
     created_at: datetime = Field(default_factory=utcnow)
+
+
+# ---------------------------------------------------------------- inventory
+#
+# Stock is a ledger: every change (sale, purchase, waste, count, transfer) is a
+# StockMovement row, and "on hand" is the sum of movements per branch. Like a bank
+# statement, the balance can always be explained line by line and never drifts.
+
+
+class Supplier(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    phone: str = ""
+    email: str = ""
+    note: str = ""
+    active: bool = True
+
+
+class Ingredient(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    unit: str = "kg"  # kg, l, pcs, ...; recipes use the same unit (0.15 kg)
+    # Weighted-average cost of one unit, in currency minor units (fractions allowed).
+    unit_cost: Decimal = Field(default=Decimal(0), max_digits=16, decimal_places=4)
+    reorder_level: Decimal = Field(default=Decimal(0), max_digits=14, decimal_places=3)  # alert at or below
+    par_level: Decimal = Field(default=Decimal(0), max_digits=14, decimal_places=3)  # restock up to
+    supplier_id: int | None = Field(default=None, foreign_key="supplier.id")
+    active: bool = True
+
+
+class RecipeLine(SQLModel, table=True):
+    """How much of an ingredient one portion uses. Belongs to a menu item, or to a
+    modifier (e.g. 'Extra shot' uses 0.009 kg coffee)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    menu_item_id: int | None = Field(default=None, foreign_key="menuitem.id", index=True)
+    modifier_id: int | None = Field(default=None, foreign_key="modifier.id", index=True)
+    ingredient_id: int = Field(foreign_key="ingredient.id")
+    quantity: Decimal = Field(max_digits=14, decimal_places=3)
+
+
+class MovementReason(str, Enum):
+    sale = "sale"
+    purchase = "purchase"
+    waste = "waste"
+    count = "count"  # correction after a physical stock count
+    transfer_in = "transfer_in"
+    transfer_out = "transfer_out"
+    opening = "opening"
+
+
+class StockMovement(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    branch_id: int = Field(foreign_key="branch.id", index=True)
+    ingredient_id: int = Field(foreign_key="ingredient.id", index=True)
+    change: Decimal = Field(max_digits=14, decimal_places=3)  # + in, - out
+    reason: MovementReason
+    unit_cost: Decimal = Field(default=Decimal(0), max_digits=16, decimal_places=4)
+    order_id: int | None = Field(default=None, foreign_key="order.id")
+    purchase_order_id: int | None = Field(default=None, foreign_key="purchaseorder.id")
+    user_id: int | None = Field(default=None, foreign_key="user.id")
+    note: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class POStatus(str, Enum):
+    draft = "draft"
+    ordered = "ordered"
+    received = "received"
+    cancelled = "cancelled"
+
+
+class PurchaseOrder(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    branch_id: int = Field(foreign_key="branch.id")
+    supplier_id: int = Field(foreign_key="supplier.id")
+    status: POStatus = POStatus.draft
+    note: str = ""
+    created_by: int = Field(foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)
+    received_at: datetime | None = None
+
+
+class PurchaseOrderLine(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    purchase_order_id: int = Field(foreign_key="purchaseorder.id", index=True)
+    ingredient_id: int = Field(foreign_key="ingredient.id")
+    quantity: Decimal = Field(max_digits=14, decimal_places=3)
+    line_cost: int = 0  # total for this line, minor units
