@@ -2,9 +2,9 @@
 
 **An AI-powered point of sale for restaurants.** It covers table service, the kitchen display, cash shifts and multi-branch back-office, built with Python and designed to grow into inventory, staff attendance, financial reporting and AI insights.
 
-> Status: **Phase 3 of 6.** Core sales, inventory and staff attendance are done: tables, orders, split payments, receipts, cash drawer reconciliation, recipe-based stock deduction, purchasing, food-cost tracking, a PIN clock station, rosters and attendance/labor-cost reports.
+> Status: **Phase 4 of 6.** Core sales, inventory, staff attendance, and financial reporting with multi-branch KPIs are done. AI insights are next.
 
-![Order screen](docs/order-screen.png)
+![Financial dashboard](docs/dashboard.png)
 
 ## Features
 
@@ -50,6 +50,23 @@
 
 ![Attendance report](docs/attendance-report.png)
 
+### Financial summary and branch KPIs (Phase 4)
+
+| Area | What it does |
+|---|---|
+| **Dashboard** | Net sales, orders, average ticket and operating profit, each compared with the previous period |
+| **Cost KPIs** | Food cost %, labor cost %, **prime cost %** (food + labor, the number restaurant owners watch most) and sales per labor hour |
+| **P&L** | Net sales − recipe COGS − waste − labor − expenses = operating profit, with CSV export |
+| **Trends** | Net sales by day and by hour of day (to find your busiest times), as lightweight server-rendered SVG |
+| **Mix** | Top dishes, payment methods, and dine-in vs takeaway with spend per guest |
+| **Branch KPIs** | Side-by-side table of every branch, flagging figures above restaurant targets |
+| **Expenses** | Rent, utilities, fixed salaries, fees, etc. per branch, feeding the P&L |
+| **Honesty check** | Warns when dishes without recipes make food cost look better than it is |
+
+![Branch KPIs](docs/branch-kpis.png)
+
+![Order screen](docs/order-screen.png)
+
 ## Architecture
 
 ```
@@ -69,6 +86,7 @@ Some of the design choices:
 - **Stock is a ledger, not a number.** On-hand stock is the sum of `StockMovement` rows, like a bank balance is the sum of its statement, so it never silently drifts and every number can be traced back to a sale, delivery or count.
 - **Stock may go negative.** The till never refuses a sale because a count was off; a negative balance is the signal that a recount is due.
 - **Times are stored in UTC, and people see local time.** "Late" and "today" depend on the restaurant's clock, so every conversion goes through `app/timeutil.py`, and a branch in another timezone is a config change.
+- **Charts are inline SVG rendered on the server.** There's no chart library or JS bundle, so they work offline and print cleanly; the raw numbers are one click away in a table view.
 - **Business rules live in `app/services/`** and are separate from HTTP, so they're easy to test and reuse for a future API or mobile app.
 
 ## Run locally
@@ -77,7 +95,7 @@ Some of the design choices:
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env
-python -m app.seed --owner-pin 1234 --demo   # demo menu, recipes and stock; PINs: manager 2222, cashier 1111, kitchen 3333
+python -m app.seed --owner-pin 1234 --demo   # demo menu, stock, staff and 60 days of sales for 2 branches (~1 min); PINs: manager 2222, cashier 1111, kitchen 3333
 uvicorn app.main:app --reload
 ```
 
@@ -115,7 +133,7 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 1. ~~Core sales~~ ✅
 2. ~~Inventory and logistics~~ ✅
 3. ~~Staff attendance~~ ✅
-4. **Finance and KPIs:** daily P&L, payment mix, top items, and per-branch dashboards (average ticket, food cost %, labor cost %)
+4. ~~Finance and KPIs~~ ✅
 5. **AI:** "ask your sales data" in plain language, daily owner briefings, demand forecasts and reorder suggestions
 6. **Extras:** ESC/POS direct printing, offline mode and Alembic migrations
 

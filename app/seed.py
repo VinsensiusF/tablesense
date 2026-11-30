@@ -4,19 +4,21 @@
     python -m app.seed --owner-pin 1234 --demo     # demo menu, tables and staff
 """
 import argparse
+import random
+from datetime import datetime, time, timedelta, timezone
+from decimal import Decimal
 
 from sqlmodel import Session, select
 
 from .db import engine, init_db
-from datetime import time, timedelta
-from decimal import Decimal
 
 from .models import (
     Branch, Category, DiningTable, Ingredient, MenuItem, Modifier, MovementReason, RecipeLine, Role, StockMovement,
-    ScheduledShift, Supplier, TimeEntry, BreakEntry, User,
+    ScheduledShift, Supplier, TimeEntry, BreakEntry, User, Expense, ExpenseCategory, Order, Payment, PaymentMethod,
+    OrderType, Shift,
 )
-from .timeutil import local_to_utc, today
 from .security import hash_pin
+from .timeutil import local_to_utc, today
 
 DEMO_MENU = {
     "Mains": [("Nasi Goreng Spesial", 45000), ("Mie Goreng Jawa", 40000), ("Ayam Bakar Madu", 55000),
@@ -107,7 +109,99 @@ def seed_attendance(session: Session, branch: Branch) -> None:
                                    end=local_to_utc(day, time(14, 30))))
 
 
-def seed(session: Session, owner_pin: str, demo: bool) -> None:
+def seed_sales_history(session: Session, days: int) -> None:
+    """Realistic-looking past sales for the dashboard: lunch and dinner peaks, busier weekends,
+    a second branch, and monthly expenses. Uses the real order services so totals, payments
+    and stock deductions are consistent."""
+    from .services import orders as svc
+
+    rng = random.Random(42)
+    main = session.exec(select(Branch).order_by(Branch.id)).first()
+    second = Branch(name="Kemang", address="Jl. Kemang Raya")
+    session.add(second)
+    session.flush()
+    for n in range(1, 7):
+        session.add(DiningTable(branch_id=second.id, name=f"K{n}"))
+    owner = session.exec(select(User).where(User.role == Role.owner)).first()
+    cashier2 = User(name="Sari (Cashier Kemang)", role=Role.cashier, pin_hash=hash_pin("4444"), branch_id=second.id,
+                    hourly_rate=20000)
+    cook2 = User(name="Dewi (Cook Kemang)", role=Role.kitchen, pin_hash=hash_pin("5555"), branch_id=second.id,
+                 hourly_rate=22000)
+    session.add_all([cashier2, cook2])
+    session.commit()
+
+    # Time clock history so labor cost % is realistic. The main branch's last 6 days already exist.
+    crews = {main.id: [u for u in session.exec(select(User).where(User.branch_id == main.id))],
+             second.id: [cashier2, cook2]}
+    for bid, crew in crews.items():
+        for back in range(days, 0 if bid == second.id else 6, -1):
+            day = today() - timedelta(days=back)
+            for i, u in enumerate(crew):
+                start = time(10) if i % 2 == 0 else time(13)
+                end = time(19) if i % 2 == 0 else time(22)
+                e = TimeEntry(user_id=u.id, branch_id=bid,
+                              clock_in=local_to_utc(day, start) + timedelta(minutes=rng.randint(-8, 12)),
+                              clock_out=local_to_utc(day, end) + timedelta(minutes=rng.randint(0, 10)))
+                session.add(e)
+                session.flush()
+                session.add(BreakEntry(time_entry_id=e.id, start=local_to_utc(day, time(15)),
+                                       end=local_to_utc(day, time(15, 45))))
+    session.commit()
+
+    items = list(session.exec(select(MenuItem)))
+    weights = [5 if "Nasi" in i.name or "Es Teh" in i.name else 3 if i.category_id <= 3 else 1 for i in items]
+    hours = [11, 12, 12, 13, 13, 14, 15, 17, 18, 18, 19, 19, 19, 20, 20, 21]
+    d0 = today()
+    for branch, scale in ((main, 1.0), (second, 0.6)):
+        tables = list(session.exec(select(DiningTable).where(DiningTable.branch_id == branch.id)))
+        for back in range(days, 0, -1):
+            day = d0 - timedelta(days=back)
+            weekend = day.weekday() >= 4
+            n_orders = int(rng.randint(22, 34) * scale * (1.35 if weekend else 1.0))
+            shift = Shift(branch_id=branch.id, opened_by=owner.id, opening_float=500000,
+                          opened_at=local_to_utc(day, time(10)))
+            session.add(shift)
+            session.commit()
+            for _ in range(n_orders):
+                kind = OrderType.dine_in if rng.random() < 0.65 else OrderType.takeaway
+                order = svc.create_order(session, owner, branch.id, kind, rng.choice(tables).id if kind ==
+                                         OrderType.dine_in else None, guests=rng.randint(1, 4))
+                if order.total:  # table already has an open bill from this loop: skip
+                    continue
+                for item in rng.choices(items, weights=weights, k=rng.randint(1, 4)):
+                    svc.add_item(session, order, item)
+                method = rng.choices([PaymentMethod.cash, PaymentMethod.qr, PaymentMethod.card], [4, 4, 2])[0]
+                payment = svc.take_payment(session, order, shift, owner, method, order.total)
+                at = local_to_utc(day, time(rng.choice(hours), rng.randint(0, 59)))
+                order.created_at, order.closed_at, payment.created_at = at - timedelta(minutes=40), at, at
+                session.add_all([order, payment])
+                for m in session.exec(select(StockMovement).where(StockMovement.order_id == order.id)):
+                    m.created_at = at
+                    session.add(m)
+            shift.closed_at = local_to_utc(day, time(22))
+            shift.closed_by = owner.id
+            session.add(shift)
+            session.commit()
+        for back in range(0, days, 30):
+            day = (d0 - timedelta(days=back)).replace(day=1)
+            for cat, amount in ((ExpenseCategory.rent, 15000000), (ExpenseCategory.utilities, 3500000),
+                                (ExpenseCategory.fees, 1200000)):
+                session.add(Expense(branch_id=branch.id, day=day, category=cat, amount=int(amount * scale),
+                                    user_id=owner.id, note="demo"))
+    # top stock back up so the demo doesn't start deep in the negative
+    for ing in session.exec(select(Ingredient)):
+        for branch in (main, second):
+            level = sum(m.change for m in session.exec(select(StockMovement).where(
+                StockMovement.branch_id == branch.id, StockMovement.ingredient_id == ing.id)))
+            target = Decimal(ing.par_level)
+            if level < target:
+                session.add(StockMovement(branch_id=branch.id, ingredient_id=ing.id, change=target - level,
+                                          reason=MovementReason.purchase, unit_cost=ing.unit_cost,
+                                          created_at=datetime.now(timezone.utc) - timedelta(days=1), note="demo restock"))
+    session.commit()
+
+
+def seed(session: Session, owner_pin: str, demo: bool, history_days: int = 0) -> None:
     if session.exec(select(User)).first():
         print("Database already has users; nothing to do.")
         return
@@ -135,19 +229,23 @@ def seed(session: Session, owner_pin: str, demo: bool) -> None:
         seed_inventory(session, branch)
         seed_attendance(session, branch)
     session.commit()
-    print("Seeded. Log in as Owner with your PIN." + (" Demo PINs: manager 2222, cashier 1111, kitchen 3333." if demo else ""))
+    if demo and history_days:
+        print(f"Generating {history_days} days of demo sales for 2 branches (takes about a minute)...")
+        seed_sales_history(session, history_days)
+    print("Seeded. Log in as Owner with your PIN." + (" Demo PINs: manager 2222, cashier 1111, kitchen 3333" + (", Kemang cashier 4444." if history_days else ".") if demo else ""))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--owner-pin", required=True)
     parser.add_argument("--demo", action="store_true")
+    parser.add_argument("--history-days", type=int, default=60, help="days of fake sales with --demo (0 = none)")
     args = parser.parse_args()
     if not (args.owner_pin.isdigit() and 4 <= len(args.owner_pin) <= 8):
         parser.error("PIN must be 4 to 8 digits")
     init_db()
     with Session(engine) as session:
-        seed(session, args.owner_pin, args.demo)
+        seed(session, args.owner_pin, args.demo, args.history_days if args.demo else 0)
 
 
 if __name__ == "__main__":
