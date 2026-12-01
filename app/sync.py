@@ -34,20 +34,20 @@ from sqlmodel import Session, select
 from .config import settings
 from .models import (
     AuditEvent, Branch, BreakEntry, Category, DiningTable, Expense, Ingredient, IngredientCostChange, MenuItem, Modifier,
-    MovementReason, Order, OrderItem, Payment, PurchaseOrder, PurchaseOrderLine, RecipeLine, ScheduledShift, Shift,
+    MovementReason, Order, OrderItem, Payment, PaymentIntent, PurchaseOrder, PurchaseOrderLine, RecipeLine, ScheduledShift, Shift,
     StockMovement, Supplier, SyncOutbox, SyncState, TimeEntry, User, utcnow,
 )
 from .services.errors import POSError
 
 # Parents before children.
 MASTER = [Branch, User, Category, MenuItem, Modifier, DiningTable, Supplier, Ingredient, RecipeLine, ScheduledShift]
-TRANSACTIONAL = [Shift, Order, OrderItem, Payment, TimeEntry, BreakEntry, PurchaseOrder, PurchaseOrderLine,
+TRANSACTIONAL = [Shift, Order, OrderItem, Payment, PaymentIntent, TimeEntry, BreakEntry, PurchaseOrder, PurchaseOrderLine,
                  StockMovement, IngredientCostChange, AuditEvent]
 BY_TABLE = {m.__tablename__: m for m in MASTER + TRANSACTIONAL}
 ORDER = {m.__tablename__: i for i, m in enumerate(MASTER + TRANSACTIONAL)}
 NEVER_SENT = {"id", "node_token_hash"}
 NODE_WRITABLE = {Ingredient: {"unit_cost", "last_cost"}}  # updated by deliveries received at the branch
-PARENT = {OrderItem: ("order_id", Order), Payment: ("order_id", Order),
+PARENT = {OrderItem: ("order_id", Order), Payment: ("order_id", Order), PaymentIntent: ("order_id", Order),
           PurchaseOrderLine: ("purchase_order_id", PurchaseOrder), BreakEntry: ("time_entry_id", TimeEntry)}
 _MASTER_SET, _TX_SET = set(MASTER), set(TRANSACTIONAL)
 _LABELS = {MenuItem: "The menu", Modifier: "The menu", Category: "The menu", User: "Staff", Branch: "Branches",

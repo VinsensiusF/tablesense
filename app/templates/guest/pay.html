@@ -1,0 +1,18 @@
+{% extends "guest/_base.html" %}
+{% block title %}Pay{% endblock %}
+{% block content %}
+<article class="c">
+  <header><strong>Pay {{ money(intent.amount) }}</strong></header>
+  {% if intent.status == 'pending' %}
+    <p>Scan with any QRIS app (GoPay, OVO, DANA, ShopeePay, m-banking), or screenshot it and open it in your app.</p>
+    <div class="qr">{{ qr_svg|safe }}</div>
+    {% if test_mode %}
+      <p class="flash error">Test mode: this QR can't take real money.</p>
+      <form method="post" action="/t/{{ token }}/pay/{{ intent.reference }}/simulate"><button class="outline">Simulate a successful payment</button></form>
+    {% endif %}
+  {% endif %}
+  <div hx-get="/t/{{ token }}/pay/{{ intent.reference }}/status" hx-trigger="every 3s" hx-swap="innerHTML">
+    {% include "guest/_pay_status.html" %}
+  </div>
+</article>
+{% endblock %}

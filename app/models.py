@@ -15,6 +15,12 @@ def new_uuid() -> str:
     return uuid4().hex
 
 
+def new_qr_token() -> str:
+    import secrets
+
+    return secrets.token_urlsafe(9)
+
+
 class Synced(SQLModel):
     """Rows that travel between a branch's on-site server and HQ. Integer ids are local
     to each database; the uuid is the shared identity (see app/sync.py)."""
@@ -105,6 +111,8 @@ class DiningTable(Synced, table=True):
     branch_id: int = Field(foreign_key="branch.id")
     name: str
     seats: int = 4
+    # Secret in the table's QR code (guests order at /t/<token>). Regenerate to retire printed codes.
+    qr_token: str | None = Field(default_factory=new_qr_token, index=True)
 
 
 class Shift(Synced, table=True):
@@ -125,7 +133,8 @@ class Order(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     branch_id: int = Field(foreign_key="branch.id")
     table_id: int | None = Field(default=None, foreign_key="diningtable.id")
-    user_id: int = Field(foreign_key="user.id")
+    user_id: int | None = Field(default=None, foreign_key="user.id")  # None = guest QR order
+    source: str = "pos"  # "pos" or "qr"
     order_type: OrderType = OrderType.dine_in
     status: OrderStatus = OrderStatus.open
     guests: int = 1
@@ -163,13 +172,29 @@ class Payment(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     order_id: int = Field(foreign_key="order.id", index=True)
     shift_id: int = Field(foreign_key="shift.id", index=True)
-    user_id: int = Field(foreign_key="user.id")
+    user_id: int | None = Field(default=None, foreign_key="user.id")  # None = paid online by the guest
     method: PaymentMethod
     amount: int  # applied to the bill
     tendered: int = 0  # cash handed over
     change: int = 0
     tip: int = 0  # paid on top of the bill, shared with staff (see services/gratuity.py)
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class PaymentIntent(Synced, table=True):
+    """An online (QRIS) payment request sent to a payment provider."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: int = Field(foreign_key="order.id", index=True)
+    provider: str
+    reference: str = Field(index=True, unique=True, max_length=64)  # our id, sent to the provider
+    provider_ref: str = ""
+    amount: int
+    status: str = "pending"  # pending, paid, expired, failed
+    qr_string: str = ""
+    note: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+    paid_at: datetime | None = None
 
 
 # ---------------------------------------------------------------- inventory

@@ -12,6 +12,7 @@ from .config import settings
 from .db import init_db
 from .deps import LoginRequired
 from .routers import admin, ai, attendance, auth, inventory, kitchen, pos, reports, shifts
+from .routers import guest as guest_router
 from .routers import sync as sync_router
 from .sync import SyncReadOnly
 from .web import BASE_DIR, flash
@@ -57,7 +58,7 @@ app.add_middleware(
     max_age=12 * 60 * 60,
 )
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-for module in (auth, pos, kitchen, shifts, admin, inventory, attendance, reports, ai, sync_router):
+for module in (auth, pos, kitchen, shifts, admin, inventory, attendance, reports, ai, sync_router, guest_router):
     app.include_router(module.router)
 
 

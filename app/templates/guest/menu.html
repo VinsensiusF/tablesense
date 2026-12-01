@@ -1,0 +1,60 @@
+{% extends "guest/_base.html" %}
+{% block content %}
+{% if order and lines %}
+<article id="bill">
+  <header><strong>Your table's bill</strong></header>
+  <table>
+    {% for l in lines %}<tr><td>{{ l.qty }}× {{ l.name }}{% if l.modifiers %}<br><small class="muted">{{ l.modifiers }}</small>{% endif %}</td>
+      <td><small class="muted">{{ {'new': 'waiting for staff', 'sent': 'cooking', 'ready': 'ready'}[l.kitchen_status.value] }}</small></td>
+      <td class="num">{{ money(l.unit_price * l.qty, False) }}</td></tr>{% endfor %}
+    <tr class="total"><td colspan="2">Total{% if order.tax %} incl. {{ settings.tax_label }}{% endif %}</td><td class="num">{{ money(order.total) }}</td></tr>
+    {% if balance != order.total %}<tr><td colspan="2">Left to pay</td><td class="num">{{ money(balance) }}</td></tr>{% endif %}
+  </table>
+  {% if balance > 0 %}
+  <footer>{% if can_pay %}<form method="post" action="/t/{{ token }}/pay" style="margin:0"><button>Pay {{ money(balance) }} with QRIS</button></form>
+    {% else %}<small class="muted">Pay at the cashier when you're ready.</small>{% endif %}</footer>
+  {% endif %}
+</article>
+{% endif %}
+
+{% if settings.qr_ordering %}
+{% if cart %}
+<article id="cart">
+  <header><strong>Your order</strong> <small class="muted">not sent yet</small></header>
+  <table>
+  {% for c in cart %}
+    <tr><td>{{ c.qty }}× {{ c.item.name }}{% if c.mods %}<br><small class="muted">{{ c.mods|map(attribute='name')|join(', ') }}</small>{% endif %}{% if c.note %}<br><small>“{{ c.note }}”</small>{% endif %}</td>
+      <td class="num">{{ money((c.item.price + c.mods|sum(attribute='price_delta')) * c.qty, False) }}</td>
+      <td><form method="post" action="/t/{{ token }}/cart/{{ loop.index0 }}/remove" style="margin:0"><button class="small outline secondary" aria-label="Remove">✕</button></form></td></tr>
+  {% endfor %}
+  </table>
+  <form method="post" action="/t/{{ token }}/order"><button>Send order · {{ money(cart_total) }}{% if not settings.tax_inclusive and settings.tax_rate %} + {{ settings.tax_label }}{% endif %}</button></form>
+</article>
+{% endif %}
+
+{% for cat in categories %}
+{% set dishes = items|selectattr('category_id', 'equalto', cat.id)|list %}
+{% if dishes %}
+<h4>{{ cat.name }}</h4>
+{% for i in dishes %}
+<details class="dish">
+  <summary><span>{{ i.name }}</span> <span class="num">{{ money(i.price, False) }}</span></summary>
+  <form method="post" action="/t/{{ token }}/cart">
+    <input type="hidden" name="item" value="{{ i.id }}">
+    {% for m in mods if m.menu_item_id == i.id %}
+      <label><input type="checkbox" name="mods" value="{{ m.id }}"> {{ m.name }}{% if m.price_delta %} +{{ money(m.price_delta, False) }}{% endif %}</label>
+    {% endfor %}
+    <div role="group">
+      <input type="number" name="qty" value="1" min="1" max="20" aria-label="Quantity" style="max-width:5rem">
+      <input name="note" placeholder="Note (e.g. less spicy)" maxlength="120">
+      <button>Add</button>
+    </div>
+  </form>
+</details>
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% else %}
+<p>Please order with our staff.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Table QR codes · {{ branch.name }}</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(7cm, 1fr)); gap: .8cm; }
+  .card { border: 1px dashed #9ca3af; border-radius: 8px; padding: .5cm; text-align: center; break-inside: avoid; }
+  .card h2 { margin: 0 0 .2cm; } .card p { margin: .1cm 0; font-size: 11pt; } .card svg { width: 5cm; height: 5cm; }
+  .url { font-size: 7pt; color: #6b7280; word-break: break-all; }
+  @media print { .noprint { display: none; } }
+</style></head>
+<body>
+<p class="noprint"><button onclick="window.print()">Print</button> Cut along the dashed lines and put one on each table.</p>
+<div class="cards">
+{% for c in cards %}
+  <div class="card"><h2>{{ settings.business_name }}</h2>
+    {{ c.svg|safe }}
+    <p><strong>Table {{ c.table.name }}</strong></p>
+    <p>Scan to see the menu and order{% if settings.payment_provider %} · pay with QRIS{% endif %}</p>
+    <p class="url">{{ c.url }}</p></div>
+{% else %}<p>No tables yet.</p>{% endfor %}
+</div>
+</body></html>

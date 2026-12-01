@@ -36,6 +36,16 @@ class Settings(BaseSettings):
     tax_rate: float = 0.10
     tax_inclusive: bool = False
     service_charge_rate: float = 0.0
+    # Guest QR ordering: each table's QR opens the menu on the guest's phone.
+    qr_ordering: bool = True
+    qr_auto_send: bool = False  # False = staff review guest orders before the kitchen gets them
+    public_url: str = ""  # base URL printed in table QR codes; defaults to the address you open the app on
+    # Online QRIS payment for guests: "" (off), "mock" (test only, never real money), "midtrans" or "xendit".
+    payment_provider: str = ""
+    midtrans_server_key: str = ""
+    midtrans_production: bool = False
+    xendit_secret_key: str = ""
+    xendit_callback_token: str = ""
     # Network thermal printers (ESC/POS), as "host:port", e.g. "192.168.1.50:9100". Empty = browser printing.
     receipt_printer: str = ""
     kitchen_printer: str = ""

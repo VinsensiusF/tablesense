@@ -5,7 +5,6 @@ Rules are deliberately simple and explainable, because a flag is a reason to loo
 the details, not proof. A person is flagged when, over the period, they have at least
 MIN_EVENTS of something AND their rate is at least RATE_MULTIPLE times the team's.
 """
-from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
