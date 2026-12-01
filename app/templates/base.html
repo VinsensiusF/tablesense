@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="{{ current_lang() }}" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,10 +13,10 @@
 <header class="topbar">
   <a href="/pos" class="brand">TableSense</a>
   <nav>
-    {% if user.role.value != 'kitchen' %}<a href="/pos">Floor</a><a href="/shifts">Shift</a>{% endif %}
-    <a href="/kitchen">Kitchen</a>
+    {% if user.role.value != 'kitchen' %}<a href="/pos">{{ t("Floor") }}</a><a href="/pos/reservations">{{ t("Reservations") }}</a><a href="/shifts">{{ t("Shift") }}</a>{% endif %}
+    <a href="/kitchen">{{ t("Kitchen") }}</a>
     {% if user.role.value in ('owner', 'manager') %}
-      <a href="/reports">Reports</a><a href="/ai">AI insights</a><a href="/inventory">Inventory</a><a href="/attendance">Attendance</a><a href="/admin/menu">Menu</a><a href="/admin/tables">Tables</a><a href="/admin/staff">Staff</a><a href="/sync">Sync</a>
+      <a href="/reports">{{ t("Reports") }}</a><a href="/ai">{{ t("AI insights") }}</a><a href="/inventory">{{ t("Inventory") }}</a><a href="/attendance">{{ t("Attendance") }}</a><a href="/admin/menu">{{ t("Menu") }}</a><a href="/admin/campaigns">{{ t("Campaigns") }}</a><a href="/admin/tables">{{ t("Tables") }}</a><a href="/admin/staff">{{ t("Staff") }}</a><a href="/sync">{{ t("Sync") }}</a>
     {% endif %}
   </nav>
   <div class="who">
@@ -28,9 +28,12 @@
       </form>
     {% elif branch %}<small>{{ branch.name }}</small>{% endif %}
     <small>{{ user.name }}</small>
-    <form method="post" action="/logout" class="inline"><button class="outline secondary small">Log out</button></form>
+    {% include "_lang.html" %}
+    <form method="post" action="/logout" class="inline"><button class="outline secondary small">{{ t("Log out") }}</button></form>
   </div>
 </header>
+{% else %}
+<div class="lang-float">{% include "_lang.html" %}</div>
 {% endif %}
 {% set sb = sync_banner() if user else None %}
 {% if sb %}<p class="sync-banner {{ sb.kind }}"><a href="/sync">{{ sb.text }}</a></p>{% endif %}

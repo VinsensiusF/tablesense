@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Kitchen{% endblock %}
 {% block content %}
-<h3>Kitchen · {{ branch.name }}</h3>
+<h3>{{ t("Kitchen") }} · {{ branch.name }}</h3>
 <div hx-get="/kitchen" hx-trigger="every 10s" hx-swap="innerHTML">
   {% include "partials/kitchen_tickets.html" %}
 </div>

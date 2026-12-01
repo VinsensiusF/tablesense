@@ -19,6 +19,7 @@ from ..models import (
     User,
 )
 from ..money import compute_totals
+from . import campaigns
 from .errors import POSError
 from .inventory import consume_order
 
@@ -42,10 +43,14 @@ def _ensure_open(order: Order) -> None:
 
 
 def recalc(session: Session, order: Order) -> None:
-    line_total = sum(i.unit_price * i.qty for i in lines(session, order))
-    order.discount = min(order.discount, line_total)
+    items = lines(session, order)
+    line_total = sum(i.unit_price * i.qty for i in items)
+    if order.status == OrderStatus.open:  # closed bills keep the campaigns they got
+        campaigns.store(order, campaigns.evaluate(session, order, items))
+    order.discount = min(order.discount, max(line_total - order.promo_discount, 0))
     order.subtotal, order.service_charge, order.tax, order.total = compute_totals(
-        line_total, order.discount, settings.tax_rate, settings.tax_inclusive, settings.service_charge_rate
+        line_total, order.discount + order.promo_discount, settings.tax_rate, settings.tax_inclusive,
+        settings.service_charge_rate,
     )
     session.add(order)
 
@@ -110,6 +115,8 @@ def add_item(
             OrderItem.kitchen_status == KitchenStatus.new,
         )
     ).first()
+    if line and not campaigns.same_window(session, line.added_at):
+        line = None  # e.g. ordered before happy hour started: keep it a separate line at its own price
     if line:
         line.qty += qty
     else:

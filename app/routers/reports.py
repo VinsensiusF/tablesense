@@ -11,7 +11,7 @@ from ..db import get_session
 from ..deps import MANAGERS, require_roles
 from ..models import Branch, Expense, ExpenseCategory, User
 from ..money import MoneyError, format_money, to_minor
-from ..services import costing, loss
+from ..services import campaigns, costing, loss
 from ..services import reports as rep
 from ..services.charts import column_chart
 from ..timeutil import today
@@ -167,4 +167,5 @@ def loss_report(request: Request, period: str | None = None, start: str | None =
     return templates.TemplateResponse(request, "reports/loss.html", {
         "user": user, "period": period, "periods": rep.PERIODS, "branch_key": branch_key,
         "branches_all": _branches(session, user), "scope": scope, "start": d_start, "end": d_end,
-        "min_events": loss.MIN_EVENTS, "multiple": loss.RATE_MULTIPLE, **data})
+        "min_events": loss.MIN_EVENTS, "multiple": loss.RATE_MULTIPLE,
+        "campaign_rows": campaigns.report(session, [b.id for b in scope], d_start, d_end), **data})

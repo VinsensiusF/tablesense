@@ -30,6 +30,21 @@
   {% else %}<tr><td colspan="7"><em>No closed bills in this period.</em></td></tr>{% endfor %}
 </table>
 </div>
+{% if campaign_rows %}
+<h4>Campaigns and promo codes</h4>
+<p class="muted small-note">Promo codes count towards the discount column above for whoever rang the bill; automatic campaigns (happy hour etc.) don't. A code used mostly by one person is worth a look: typing a code on a full-price cash bill is a classic way to pocket the difference.</p>
+<div class="overflow-auto">
+<table>
+  <thead><tr><th>Campaign</th><th class="num">Bills</th><th class="num">Discount given</th><th class="num">Net sales on those bills</th><th>Most used by</th></tr></thead>
+  {% for c in campaign_rows %}
+  {% set concentrated = c.code and c.bills >= 5 and c.top_staff_share >= 0.6 %}
+  <tr><td>{{ c.name }}{% if c.code %} <code>{{ c.code }}</code>{% endif %}</td><td class="num">{{ c.bills }}</td>
+    <td class="num">{{ money(c.discount, False) }}</td><td class="num">{{ money(c.sales, False) }}</td>
+    <td>{% if c.top_staff_id %}{{ names.get(c.top_staff_id, '?') }} · {{ (c.top_staff_share * 100)|round|int }}%{% if concentrated %} <span class="pct bad">⚑ look</span>{% endif %}{% else %}<span class="muted">guests (QR)</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endif %}
 <h4>Recent events</h4>
 {% if events %}
 <div class="overflow-auto">

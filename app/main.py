@@ -82,6 +82,21 @@ async def read_only(request: Request, exc: SyncReadOnly):
     return RedirectResponse(back, status_code=303)
 
 
+@app.get("/lang/{code}")
+def set_language(code: str, request: Request):
+    """Language toggle: remember the choice on this device and go back to the same page."""
+    from urllib.parse import urlsplit
+
+    from .i18n import COOKIE, LANGUAGES
+
+    back = urlsplit(request.headers.get("referer", "/"))
+    target = (back.path or "/") + (f"?{back.query}" if back.query else "")  # same-site path only
+    resp = RedirectResponse(target if target.startswith("/") and not target.startswith("//") else "/", status_code=303)
+    if code in LANGUAGES:
+        resp.set_cookie(COOKIE, code, max_age=365 * 24 * 3600, samesite="lax")
+    return resp
+
+
 @app.get("/sw.js")
 def service_worker():
     # Served from the root so it may control every page.

@@ -107,6 +107,42 @@ Safeguards: codes are random and can be regenerated per table, a phone can send 
 
 ![Loss prevention](loss-prevention.png)
 
+### Campaigns: happy hour, promo codes, BOGO, combos
+
+*Campaigns* is one engine for every kind of promotion. Each campaign is a set of plain rules:
+
+| Part | Options |
+|---|---|
+| **When** | weekdays, a time window (can run past midnight, e.g. 22:00–02:00), a start and end date |
+| **Where / what** | branches, order types (dine-in, takeaway, delivery), categories, specific dishes; empty means everything |
+| **Reward** | % off · amount off (per item, or once per bill) · set price per item · buy X get Y (cheapest free or % off) · bundle ("any 2 for Rp 55.000") · optional cap per bill |
+| **Conditions** | minimum spend, a promo code that must be typed in, a limit on total bills |
+| **Stacking** | non-stacking campaigns don't combine (the guest gets the best one); stacking ones add on top |
+
+Presets (happy hour, promo code, buy 1 get 1, combo deal, lunch special, takeaway discount) fill the form, and everything stays editable. Campaigns are evaluated on the whole bill every time it changes, and the POS and guest QR menu show what's running with a badge on each dish. Timing is per dish: something ordered at 17:55 keeps the happy-hour price even if the bill is paid at 18:30. A paid bill is frozen, so editing a campaign never rewrites history, and receipts list each promotion by name.
+
+Cashiers type promo codes on the order screen. The checks give a clear reason when a code is refused (expired, used up, minimum spend, wrong branch or order type). Codes count towards that cashier's discounts in loss prevention, and the report's *Campaigns* table shows who uses each code most: one person typing a code on most bills is a classic way to pocket the difference.
+
+![Campaigns](campaigns.png)
+![A bill with a promo code and a running campaign](promo-order.png)
+![Campaigns on the loss-prevention report](loss-campaigns.png)
+
+### Reservations and waitlist
+
+*Reservations* (next to Floor) has the day's bookings and the walk-in waitlist side by side. Bookings can hold a table; the app refuses a second booking on the same table within 90 minutes, and the floor plan shows a "Reserved 19:30" badge two hours ahead. The waitlist tracks how long each party has waited against what they were quoted, suggests a quote from today's actual average wait, and *Seat* opens the table's bill with the right number of guests.
+
+Guests are messaged with **WhatsApp click-to-chat links** (`wa.me`): *Confirm on WhatsApp* and *Table ready* open WhatsApp with the message already written, in the device's language, and the host presses send. Local numbers like 0812… are converted with `TS_PHONE_COUNTRY_CODE` (62). There's no WhatsApp Business API account, fee or template approval to manage.
+
+![Reservations and waitlist](reservations.png)
+
+### English and Bahasa Indonesia
+
+An **EN · ID** toggle in the header switches the language per device, so the kitchen tablet can run in Indonesian while the owner reads reports in English. Staff screens used during service (floor, order, payment, kitchen, clock-in, reservations) and the guest QR menu are translated; back-office reports are still English. The English text is the translation key (`app/i18n.py`), so an untranslated string simply shows in English, and adding a language is one dictionary. `TS_LANGUAGE` sets the default.
+
+| | |
+|---|---|
+| ![Floor in Bahasa Indonesia](floor-id.png) | <img src="guest-id.png" width="260" alt="Guest menu in Bahasa Indonesia"> |
+
 ### Offline branch servers
 
 Each branch can run its own TableSense server on a small PC in the shop (a used mini PC or a Raspberry Pi 5 is enough). Tills, kitchen screens and the clock-in kiosk talk to it over the shop Wi-Fi, so **an internet outage doesn't stop service**: orders, kitchen tickets, payments, stock and clock-ins all keep working. When the connection returns, everything syncs to HQ automatically.

@@ -7,8 +7,8 @@ from sqlmodel import Session, select
 
 from .. import payments
 from ..db import get_session
-from ..models import Category, DiningTable, MenuItem, Modifier, Order, PaymentIntent
-from ..services import guest
+from ..models import Category, DiningTable, MenuItem, Modifier, Order, OrderType, PaymentIntent
+from ..services import campaigns, guest
 from ..services import orders as svc
 from ..services.errors import POSError
 from ..web import flash, templates
@@ -52,7 +52,9 @@ def menu(request: Request, token: str, session: Session = Depends(get_session)):
                   "qty": c["qty"], "note": c.get("note", "")} for c in cart]
     cart_total = sum((r["item"].price + sum(m.price_delta for m in r["mods"])) * r["qty"] for r in cart_rows)
     order = guest.open_order(session, table)
+    live = campaigns.live_now(session, table.branch_id, OrderType.dine_in)
     return templates.TemplateResponse(request, "guest/menu.html", {
+        "live": live, "badges": campaigns.item_badges(live, items),
         "table": table, "categories": categories, "items": items, "mods": mods, "token": token,
         "cart": cart_rows, "cart_total": cart_total, "order": order,
         "lines": svc.lines(session, order) if order else [],

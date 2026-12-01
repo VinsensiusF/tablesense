@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Reservations") }}{% endblock %}
+{% block content %}
+<div class="res-grid">
+<section>
+  <div class="floor-head">
+    <h3>{{ t("Bookings") }}</h3>
+    <a href="?day={{ prev }}" class="small" role="button" style="width:auto">‹</a>
+    <form method="get" class="inline"><input type="date" name="day" value="{{ day }}" onchange="this.form.submit()" style="margin:0"></form>
+    <a href="?day={{ next }}" class="small" role="button" style="width:auto">›</a>
+  </div>
+  {% for r in bookings %}
+    {% set open = r.status.value == 'booked' %}
+    <div class="res-row {{ '' if open else 'res-done' }}">
+      <div>
+        <strong>{{ fmt(r.at, '%H:%M') }}</strong> · {{ r.name }} · 👥 {{ r.party_size }}
+        {% if r.table_id %} · {{ t("Table") }} {{ table_names.get(r.table_id, '?') }}{% endif %}
+        {% if not open %} <mark>{{ t(r.status.value.replace('_', '-')) }}</mark>{% endif %}
+        {% if r.phone %}<br><small class="muted">{{ r.phone }}</small>{% endif %}{% if r.note %} <small><em>{{ r.note }}</em></small>{% endif %}
+      </div>
+      {% if open %}
+      <div class="acts">
+        {% if links[r.id].confirm %}<form method="post" action="/pos/reservations/{{ r.id }}/notify" target="_blank"><input type="hidden" name="kind" value="confirm"><button class="wa">💬 {{ t("Confirm on WhatsApp") }}</button></form>{% endif %}
+        {% if links[r.id].ready %}<form method="post" action="/pos/reservations/{{ r.id }}/notify" target="_blank"><input type="hidden" name="kind" value="ready"><button class="wa outline">💬 {{ t("Table ready") }}</button></form>{% endif %}
+        <form method="post" action="/pos/reservations/{{ r.id }}/seat" role="group">
+          <select name="table_id" aria-label="{{ t('Table') }}">
+            {% for tb in tables %}<option value="{{ tb.id }}" {% if tb.id == r.table_id %}selected{% endif %} {% if tb.id in busy %}disabled{% endif %}>{{ tb.name }} ({{ tb.seats }}){% if tb.id in busy %} ·{% endif %}</option>{% endfor %}
+          </select>
+          <button>{{ t("Seat") }}</button>
+        </form>
+        <form method="post" action="/pos/reservations/{{ r.id }}/status"><input type="hidden" name="status" value="no_show"><button class="secondary outline">{{ t("No-show") }}</button></form>
+        <form method="post" action="/pos/reservations/{{ r.id }}/status"><input type="hidden" name="status" value="cancelled"><button class="secondary outline">{{ t("Cancel") }}</button></form>
+      </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <p class="muted">{{ t("No bookings for this day.") }}</p>
+  {% endfor %}
+
+  <details {% if not bookings %}open{% endif %}>
+    <summary>+ {{ t("Add booking") }}</summary>
+    <form method="post" action="/pos/reservations">
+      <div class="grid">
+        <label>{{ t("Name") }}<input name="name" required></label>
+        <label>{{ t("Phone") }}<input name="phone" type="tel" placeholder="0812…"></label>
+        <label>{{ t("Guests") }}<input name="party" type="number" min="1" max="100" value="2"></label>
+      </div>
+      <div class="grid">
+        <label>{{ t("Date") }}<input name="day" type="date" value="{{ day }}" required></label>
+        <label>{{ t("Time") }}<input name="at" type="time" value="19:00" required></label>
+        <label>{{ t("Table") }}<select name="table_id"><option value="">{{ t("any table") }}</option>{% for tb in tables %}<option value="{{ tb.id }}">{{ tb.name }} ({{ tb.seats }})</option>{% endfor %}</select></label>
+      </div>
+      <label>{{ t("Note") }}<input name="note" placeholder="Birthday, high chair, window seat…"></label>
+      <button>{{ t("Add booking") }}</button>
+    </form>
+  </details>
+</section>
+
+<aside>
+  <h3>{{ t("Waitlist") }} {% if waiting %}<small class="muted">({{ waiting|length }})</small>{% endif %}</h3>
+  {% if avg_wait is not none %}<p class="muted small-note">Average actual wait today: {{ avg_wait }} {{ t("min") }}</p>{% endif %}
+  {% for r in waiting %}
+    <div class="res-row">
+      <div>
+        <strong>{{ loop.index }}. {{ r.name }}</strong> · 👥 {{ r.party_size }}
+        {% if r.status.value == 'notified' %} <mark>{{ t("notified") }}</mark>{% endif %}<br>
+        <small class="muted">{{ t("waited") }} {{ waited[r.id] }} {{ t("min") }}{% if r.quoted_minutes %} / {{ r.quoted_minutes }}{% endif %}{% if r.phone %} · {{ r.phone }}{% endif %}</small>
+      </div>
+      <div class="acts">
+        {% if links[r.id].ready %}<form method="post" action="/pos/reservations/{{ r.id }}/notify" target="_blank"><button class="wa">💬 {{ t("Table ready") }}</button></form>{% endif %}
+        <form method="post" action="/pos/reservations/{{ r.id }}/seat" role="group">
+          <select name="table_id" aria-label="{{ t('Table') }}">
+            {% for tb in tables if tb.id not in busy %}<option value="{{ tb.id }}">{{ tb.name }} ({{ tb.seats }})</option>{% endfor %}
+          </select>
+          <button>{{ t("Seat") }}</button>
+        </form>
+        <form method="post" action="/pos/reservations/{{ r.id }}/status"><input type="hidden" name="status" value="cancelled"><button class="secondary outline">{{ t("Left") }}</button></form>
+      </div>
+    </div>
+  {% else %}
+    <p class="muted">{{ t("Nobody waiting.") }}</p>
+  {% endfor %}
+  <form method="post" action="/pos/waitlist">
+    <label>{{ t("Name") }}<input name="name" required></label>
+    <div class="grid">
+      <label>{{ t("Guests") }}<input name="party" type="number" min="1" max="100" value="2"></label>
+      <label>{{ t("Quoted wait (min)") }}<input name="quoted" type="number" min="0" value="{{ suggested_quote }}"></label>
+    </div>
+    <label>{{ t("Phone") }}<input name="phone" type="tel" placeholder="0812…"></label>
+    <button>{{ t("Add to waitlist") }}</button>
+  </form>
+</aside>
+</div>
+{% endblock %}

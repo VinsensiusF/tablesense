@@ -247,3 +247,31 @@ def test_branch_server_refuses_other_branches(node, session, hq_http):
     other = node.exec(select(Branch).where(Branch.name == "Kemang")).one()
     with pytest.raises(POSError, match="own branch"):
         orders.create_order(node, cashier, other.id, OrderType.takeaway)
+
+
+def test_campaigns_reach_the_branch_with_their_menu_scope_translated(node, session, hq_http):
+    from app.models import Campaign, Category, RewardKind
+
+    # Make HQ and branch ids differ: the branch database holds a row HQ doesn't have.
+    node.info["sync"] = True
+    node.add(Category(name="Local only"))
+    node.commit()
+    node.info.pop("sync")
+    snacks = Category(name="Snacks")
+    session.add(snacks)
+    session.commit()
+    chips = MenuItem(name="Keripik", category_id=snacks.id, price=12000)
+    session.add(chips)
+    session.commit()
+    session.add(Campaign(name="Snack 50%", reward=RewardKind.percent_off, value=50, category_ids=str(snacks.id)))
+    session.commit()
+    assert sync.sync_once(node, hq_http)["error"] == ""
+
+    node_snacks = node.exec(select(Category).where(Category.uuid == snacks.uuid)).one()
+    node_campaign = node.exec(select(Campaign)).one()
+    assert node_snacks.id != snacks.id and node_campaign.category_ids == str(node_snacks.id)
+    order = _sell(node, dish="Keripik")
+    assert order.promo_discount == 6000
+    assert sync.sync_once(node, hq_http)["error"] == ""
+    session.expire_all()
+    assert session.exec(select(Order).where(Order.uuid == order.uuid)).one().promo_discount == 6000

@@ -36,6 +36,7 @@ from .models import (
     AuditEvent,
     Branch,
     BreakEntry,
+    Campaign,
     Category,
     DiningTable,
     Expense,
@@ -51,6 +52,7 @@ from .models import (
     PurchaseOrder,
     PurchaseOrderLine,
     RecipeLine,
+    Reservation,
     ScheduledShift,
     Shift,
     StockMovement,
@@ -64,19 +66,22 @@ from .models import (
 from .services.errors import POSError
 
 # Parents before children.
-MASTER = [Branch, User, Category, MenuItem, Modifier, DiningTable, Supplier, Ingredient, RecipeLine, ScheduledShift]
+MASTER = [Branch, User, Category, MenuItem, Modifier, DiningTable, Supplier, Ingredient, RecipeLine, ScheduledShift,
+          Campaign]
 TRANSACTIONAL = [Shift, Order, OrderItem, Payment, PaymentIntent, TimeEntry, BreakEntry, PurchaseOrder, PurchaseOrderLine,
-                 StockMovement, IngredientCostChange, AuditEvent]
+                 StockMovement, IngredientCostChange, AuditEvent, Reservation]
 BY_TABLE = {m.__tablename__: m for m in MASTER + TRANSACTIONAL}
 ORDER = {m.__tablename__: i for i, m in enumerate(MASTER + TRANSACTIONAL)}
 NEVER_SENT = {"id", "node_token_hash"}
+# Comma-separated id lists (not real foreign keys) that also need translating between databases.
+ID_LISTS = {Campaign: {"branch_ids": Branch, "category_ids": Category, "item_ids": MenuItem}}
 NODE_WRITABLE = {Ingredient: {"unit_cost", "last_cost"}}  # updated by deliveries received at the branch
 PARENT = {OrderItem: ("order_id", Order), Payment: ("order_id", Order), PaymentIntent: ("order_id", Order),
           PurchaseOrderLine: ("purchase_order_id", PurchaseOrder), BreakEntry: ("time_entry_id", TimeEntry)}
 _MASTER_SET, _TX_SET = set(MASTER), set(TRANSACTIONAL)
 _LABELS = {MenuItem: "The menu", Modifier: "The menu", Category: "The menu", User: "Staff", Branch: "Branches",
            DiningTable: "Tables", Supplier: "Suppliers", Ingredient: "Ingredients", RecipeLine: "Recipes",
-           ScheduledShift: "The roster"}
+           ScheduledShift: "The roster", Campaign: "Campaigns"}
 
 
 class SyncReadOnly(POSError):
@@ -263,6 +268,10 @@ def serialize(session: Session, obj) -> dict:
         target = _fk_model(col)
         if target is not None and v is not None:
             v = session.exec(select(target.uuid).where(target.id == v)).one()
+        elif col.name in ID_LISTS.get(type(obj), {}) and v:
+            ref = ID_LISTS[type(obj)][col.name]
+            ids = [int(x) for x in v.split(",") if x.strip().isdigit()]
+            v = ",".join(session.exec(select(ref.uuid).where(ref.id.in_(ids))).all())
         out[col.name] = _dump(v)
     return out
 
@@ -284,6 +293,13 @@ def apply_row(session: Session, model, data: dict):
             if local is None:
                 raise MissingReference(f"{col.name} points to an unknown {target.__tablename__}")
             v = local
+        elif col.name in ID_LISTS.get(model, {}) and v:
+            ref = ID_LISTS[model][col.name]
+            uuids = [x for x in v.split(",") if x]
+            local_ids = session.exec(select(ref.id).where(ref.uuid.in_(uuids))).all()
+            if len(local_ids) != len(set(uuids)):
+                raise MissingReference(f"{col.name} points to an unknown {ref.__tablename__}")
+            v = ",".join(str(i) for i in sorted(local_ids))
         fields[col.name] = v
     obj = session.exec(select(model).where(model.uuid == data["uuid"])).first()
     created = obj is None

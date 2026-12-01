@@ -139,7 +139,12 @@ class Order(Synced, table=True):
     status: OrderStatus = OrderStatus.open
     guests: int = 1
     note: str = ""
-    discount: int = 0
+    discount: int = 0  # manual discount a manager typed in
+    # Campaigns (app/services/campaigns.py), recalculated while the bill is open and frozen once it closes.
+    promo_discount: int = 0
+    promo_codes: str = ""  # codes entered on this bill, comma-separated, upper-case
+    promo_ids: str = ""  # ",uuid,uuid," of campaigns applied, for usage limits and reports
+    promo_detail: str = ""  # JSON list of {"uuid", "name", "amount", "code"} as shown on the receipt
     subtotal: int = 0
     service_charge: int = 0
     tax: int = 0
@@ -163,6 +168,7 @@ class OrderItem(Synced, table=True):
     qty: int = 1
     note: str = ""
     kitchen_status: KitchenStatus = KitchenStatus.new
+    added_at: datetime = Field(default_factory=utcnow)  # a happy hour applies to what was ordered during it
     # Ingredient cost of one unit (dish + modifiers) at the moment it was paid. Snapshotted
     # like the price, so a later price rise never rewrites this sale's margin.
     unit_cost: int | None = None
@@ -361,6 +367,87 @@ class AuditEvent(Synced, table=True):
     amount: int = 0  # value involved, minor units (negative = cash short)
     note: str = ""
     created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+# --------------------------------------------------------------- campaigns
+
+class RewardKind(str, Enum):
+    percent_off = "percent_off"  # value = percent
+    amount_off = "amount_off"  # value = amount off each eligible item, or off the bill if the scope is the whole menu
+    fixed_price = "fixed_price"  # value = price each eligible item sells for
+    buy_x_get_y = "buy_x_get_y"  # buy buy_qty, get get_qty of the cheapest at value% off (100 = free)
+    bundle = "bundle"  # any buy_qty eligible items for a total of value
+
+
+class Campaign(Synced, table=True):
+    """A promotion an owner configures: happy hour, promo code, buy-one-get-one, combo price...
+
+    Empty filters mean "any". Lists are comma-separated ids or names, so the row syncs as-is.
+    Uses are counted from the bills that got it, so branch servers never write to this
+    (HQ-owned) row."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    active: bool = True
+    # when
+    starts_on: date | None = None
+    ends_on: date | None = None  # inclusive
+    days: str = "0123456"  # weekday digits, 0 = Monday
+    start_time: time | None = None  # None = all day; end < start runs past midnight
+    end_time: time | None = None
+    # where and what
+    branch_ids: str = ""
+    order_types: str = ""  # dine_in,takeaway,delivery
+    category_ids: str = ""
+    item_ids: str = ""
+    # reward
+    reward: RewardKind = RewardKind.percent_off
+    value: int = 0
+    buy_qty: int = 0
+    get_qty: int = 0
+    max_discount: int = 0  # cap per bill; 0 = none
+    # conditions and limits
+    min_spend: int = 0
+    code: str = Field(default="", index=True, max_length=32)  # required promo code, upper-case; "" = automatic
+    max_uses: int = 0  # bills; 0 = unlimited
+    stackable: bool = False  # if not, only the best non-stackable campaign applies to a bill
+    note: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+# ------------------------------------------------------- reservations / waitlist
+
+class ReservationKind(str, Enum):
+    booking = "booking"
+    waitlist = "waitlist"
+
+
+class ReservationStatus(str, Enum):
+    booked = "booked"  # bookings
+    waiting = "waiting"  # walk-ins on the waitlist
+    notified = "notified"  # told their table is ready
+    seated = "seated"
+    no_show = "no_show"
+    cancelled = "cancelled"
+
+
+class Reservation(Synced, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    branch_id: int = Field(foreign_key="branch.id", index=True)
+    kind: ReservationKind = ReservationKind.booking
+    status: ReservationStatus = ReservationStatus.booked
+    name: str
+    phone: str = ""
+    party_size: int = 2
+    at: datetime = Field(default_factory=utcnow, index=True)  # booking time, or arrival for the waitlist
+    quoted_minutes: int = 0  # waitlist only
+    table_id: int | None = Field(default=None, foreign_key="diningtable.id")
+    order_id: int | None = Field(default=None, foreign_key="order.id")
+    user_id: int | None = Field(default=None, foreign_key="user.id")
+    note: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+    notified_at: datetime | None = None
+    seated_at: datetime | None = None
 
 
 class ExpenseCategory(str, Enum):

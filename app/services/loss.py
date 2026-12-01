@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 from ..config import settings
 from ..models import AuditEvent, AuditKind, Order, OrderStatus, Shift, User
 from ..timeutil import day_bounds_utc
+from .campaigns import code_discount
 
 MIN_EVENTS = 3
 RATE_MULTIPLE = 2.0
@@ -78,9 +79,12 @@ def staff_risk(session: Session, branch_ids: list[int], start: date, end: date) 
         if o.status == OrderStatus.paid:
             r.orders += 1
             r.sales += o.subtotal
-            if o.discount:
+            # Manual discounts and promo codes a staff member typed in; automatic campaigns
+            # (happy hour etc.) aren't anyone's decision, so they don't count here.
+            typed = o.discount + code_discount(o)
+            if typed:
                 r.discounts += 1
-                r.discount_value += o.discount
+                r.discount_value += typed
         else:
             r.voids += 1
             r.void_value += o.subtotal

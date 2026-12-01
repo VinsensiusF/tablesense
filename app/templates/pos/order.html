@@ -1,9 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Order #{{ order.id }}{% endblock %}
+{% block title %}{{ t("Order") }} #{{ order.id }}{% endblock %}
 {% block content %}
 <div class="order-layout">
   <section class="menu">
-    <h3>{% if table %}Table {{ table.name }}{% else %}{{ order.order_type.value|capitalize }}{% endif %} · #{{ order.id }}{% if order.source == "qr" %} <span class="badge-qr">📱 guest ordered</span>{% endif %}</h3>
+    <h3>{% if table %}{{ t("Table") }} {{ table.name }}{% else %}{{ t({'takeaway': 'Takeaway', 'delivery': 'Delivery'}.get(order.order_type.value, order.order_type.value)) }}{% endif %} · #{{ order.id }}{% if order.source == "qr" %} <span class="badge-qr">📱 {{ t("guest ordered") }}</span>{% endif %}</h3>
+    {% if live %}
+    <div class="promo-banner">🏷 <strong>{{ t("Running now") }}:</strong>
+      {% for c, desc in live %}{{ c.name }} <small class="muted">({{ desc }})</small>{{ '; ' if not loop.last }}{% endfor %}
+    </div>
+    {% endif %}
     {% for c in categories %}
       {% set cat_items = items|selectattr('category_id', 'equalto', c.id)|list %}
       {% if cat_items %}
@@ -12,20 +17,20 @@
         {% for i in cat_items %}
           {% if mods.get(i.id) %}
           <details class="tile dropdown-tile">
-            <summary><strong>{{ i.name }}</strong><small>{{ money(i.price) }}</small></summary>
+            <summary><strong>{{ i.name }}</strong><small>{{ money(i.price) }}{% if badges.get(i.id) %}<span class="promo-tag">{{ badges[i.id] }}</span>{% endif %}</small></summary>
             <form hx-post="/pos/orders/{{ order.id }}/items" hx-target="#ticket" hx-swap="outerHTML">
               <input type="hidden" name="menu_item_id" value="{{ i.id }}">
               {% for m in mods[i.id] %}
                 <label><input type="checkbox" name="modifier_id" value="{{ m.id }}"> {{ m.name }}{% if m.price_delta %} (+{{ money(m.price_delta) }}){% endif %}</label>
               {% endfor %}
-              <input name="note" placeholder="Note (optional)">
-              <button class="small">Add</button>
+              <input name="note" placeholder="{{ t('Note (optional)') }}">
+              <button class="small">{{ t("Add") }}</button>
             </form>
           </details>
           {% else %}
           <button class="tile" hx-post="/pos/orders/{{ order.id }}/items" hx-vals='{"menu_item_id": "{{ i.id }}"}'
                   hx-target="#ticket" hx-swap="outerHTML">
-            <strong>{{ i.name }}</strong><small>{{ money(i.price) }}</small>
+            <strong>{{ i.name }}</strong><small>{{ money(i.price) }}{% if badges.get(i.id) %}<span class="promo-tag">{{ badges[i.id] }}</span>{% endif %}</small>
           </button>
           {% endif %}
         {% endfor %}
@@ -35,16 +40,22 @@
   </section>
   <aside>
     {% include "partials/ticket.html" %}
+    {% if order.status.value == 'open' %}
+    <form hx-post="/pos/orders/{{ order.id }}/code" hx-target="#ticket" hx-swap="outerHTML" role="group" hx-on::after-request="this.reset()">
+      <input name="code" placeholder="{{ t('Promo code') }}" autocapitalize="characters" autocomplete="off" required>
+      <button class="secondary">{{ t("Apply") }}</button>
+    </form>
+    {% endif %}
     {% if user.role.value in ('owner','manager') and order.status.value == 'open' %}
     <details>
-      <summary>Manager</summary>
+      <summary>{{ t("Manager") }}</summary>
       <form hx-post="/pos/orders/{{ order.id }}/discount" hx-target="#ticket" hx-swap="outerHTML" role="group">
-        <input name="amount" placeholder="Discount amount" inputmode="decimal">
-        <button class="secondary">Apply</button>
+        <input name="amount" placeholder="{{ t('Discount amount') }}" inputmode="decimal">
+        <button class="secondary">{{ t("Apply") }}</button>
       </form>
       <form method="post" action="/pos/orders/{{ order.id }}/void" role="group">
-        <input name="reason" placeholder="Void reason" required>
-        <button class="contrast">Void</button>
+        <input name="reason" placeholder="{{ t('Void reason') }}" required>
+        <button class="contrast">{{ t("Void") }}</button>
       </form>
     </details>
     {% endif %}

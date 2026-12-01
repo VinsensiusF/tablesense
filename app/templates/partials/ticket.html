@@ -21,25 +21,26 @@
         <td class="num">{{ money(l.unit_price * l.qty, False) }}</td>
       </tr>
     {% else %}
-      <tr><td colspan="3"><em>Tap a dish to add it.</em></td></tr>
+      <tr><td colspan="3"><em>{{ t('Tap a dish to add it.') }}</em></td></tr>
     {% endfor %}
     </tbody>
     <tfoot>
-      {% if order.discount %}<tr><td colspan="2">Discount</td><td class="num">−{{ money(order.discount, False) }}</td></tr>{% endif %}
-      <tr><td colspan="2">Subtotal</td><td class="num">{{ money(order.subtotal, False) }}</td></tr>
-      {% if order.service_charge %}<tr><td colspan="2">Service</td><td class="num">{{ money(order.service_charge, False) }}</td></tr>{% endif %}
+      {% for p in promos(order) %}<tr class="promo"><td colspan="2">🏷 {{ p.name }}{% if p.code %} <small>({{ p.code }}{% if order.status.value == 'open' %} · <a href="#" hx-post="/pos/orders/{{ order.id }}/code/remove" hx-vals='{"code": "{{ p.code }}"}' hx-target="#ticket" hx-swap="outerHTML">{{ t('remove') }}</a>{% endif %})</small>{% endif %}</td><td class="num">−{{ money(p.amount, False) }}</td></tr>{% endfor %}
+      {% if order.discount %}<tr><td colspan="2">{{ t("Discount") }}</td><td class="num">−{{ money(order.discount, False) }}</td></tr>{% endif %}
+      <tr><td colspan="2">{{ t("Subtotal") }}</td><td class="num">{{ money(order.subtotal, False) }}</td></tr>
+      {% if order.service_charge %}<tr><td colspan="2">{{ t("Service") }}</td><td class="num">{{ money(order.service_charge, False) }}</td></tr>{% endif %}
       <tr><td colspan="2">{{ settings.tax_label }} {{ (settings.tax_rate * 100)|round(1) }}%{% if settings.tax_inclusive %} (incl.){% endif %}</td><td class="num">{{ money(order.tax, False) }}</td></tr>
-      <tr class="total"><td colspan="2">Total</td><td class="num">{{ money(order.total) }}</td></tr>
-      {% if paid %}<tr><td colspan="2">Paid</td><td class="num">{{ money(paid, False) }}</td></tr>
-      <tr><td colspan="2">Balance</td><td class="num">{{ money(balance) }}</td></tr>{% endif %}
+      <tr class="total"><td colspan="2">{{ t("Total") }}</td><td class="num">{{ money(order.total) }}</td></tr>
+      {% if paid %}<tr><td colspan="2">{{ t("Paid") }}</td><td class="num">{{ money(paid, False) }}</td></tr>
+      <tr><td colspan="2">{{ t("Balance") }}</td><td class="num">{{ money(balance) }}</td></tr>{% endif %}
     </tfoot>
   </table>
   {% if order.status.value == 'open' %}
   <div class="actions">
-    <button class="secondary" hx-post="/pos/orders/{{ order.id }}/send" hx-target="#ticket" hx-swap="outerHTML">Send to kitchen</button>
-    <a role="button" href="/pos/orders/{{ order.id }}/pay">Pay</a>
+    <button class="secondary" hx-post="/pos/orders/{{ order.id }}/send" hx-target="#ticket" hx-swap="outerHTML">{{ t("Send to kitchen") }}</button>
+    <a role="button" href="/pos/orders/{{ order.id }}/pay">{{ t("Pay") }}</a>
   </div>
   {% else %}
-  <p>Order is <strong>{{ order.status.value }}</strong>. <a href="/pos/orders/{{ order.id }}/receipt">Receipt</a></p>
+  <p>{{ t("Order is") }} <strong>{{ t(order.status.value) }}</strong>. <a href="/pos/orders/{{ order.id }}/receipt">{{ t("Receipt") }}</a></p>
   {% endif %}
 </div>
