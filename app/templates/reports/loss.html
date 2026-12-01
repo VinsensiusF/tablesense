@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "reports/_macros.html" import filters with context %}
+{% set tab = 'loss' %}
+{% block title %}Loss prevention{% endblock %}
+{% block content %}
+{% include "reports/_tabs.html" %}
+{{ filters('/reports/loss', period, periods, branch_key, branches_all) }}
+<h3>Loss prevention <small class="muted">{{ start.strftime('%d %b') }} – {{ end.strftime('%d %b %Y') }}</small></h3>
+<p class="muted">Voids, discounts and items removed after the kitchen had them, per person who rang the bill, plus cash
+  over/short per drawer. Someone is flagged with at least {{ min_events }} of something at {{ multiple|round|int }}× the
+  team's rate or more, or 2+ short shifts beyond {{ money(settings.cash_variance_tolerance) }}. A flag is a reason to look
+  at the details below, not proof.</p>
+{% if flagged %}
+<p class="flash error">{{ flagged|length }} {{ 'person needs' if flagged|length == 1 else 'people need' }} a closer look: {{ flagged|map(attribute='user.name')|join(', ') }}.</p>
+{% else %}<p class="flash success">Nothing unusual in this period.</p>{% endif %}
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>Staff</th><th class="num">Bills</th><th class="num">Voids</th><th class="num">Discounts</th>
+    <th class="num">Removed after send</th><th class="num">Cash over/short</th><th>Flags</th></tr></thead>
+  {% for r in staff %}
+  <tr>
+    <td>{{ r.user.name }}</td>
+    <td class="num">{{ r.orders }}</td>
+    <td class="num">{{ r.voids }} · {{ money(r.void_value, False) }}<br><small class="muted">{{ r.void_rate|round(1) }}% (team {{ team.void_rate|round(1) }}%)</small></td>
+    <td class="num">{{ r.discounts }} · {{ money(r.discount_value, False) }}<br><small class="muted">{{ r.discount_rate|round(1) }}% (team {{ team.discount_rate|round(1) }}%)</small></td>
+    <td class="num">{{ r.removals }} · {{ money(r.removal_value, False) }}<br><small class="muted">{{ r.removal_rate|round(1) }}% (team {{ team.removal_rate|round(1) }}%)</small></td>
+    <td class="num"><span class="{{ 'neg' if r.cash_variance < 0 }}">{{ money(r.cash_variance, False) }}</span><br><small class="muted">{{ r.short_shifts }} short of {{ r.shifts }} shifts</small></td>
+    <td>{% for f in r.flags %}<span class="pct bad">⚑ {{ f }}</span><br>{% else %}<span class="muted">—</span>{% endfor %}</td>
+  </tr>
+  {% else %}<tr><td colspan="7"><em>No closed bills in this period.</em></td></tr>{% endfor %}
+</table>
+</div>
+<h4>Recent events</h4>
+{% if events %}
+<div class="overflow-auto">
+<table>
+  <thead><tr><th>When</th><th>What</th><th>Bill / drawer of</th><th>Done by</th><th class="num">Value</th><th>Note</th></tr></thead>
+  {% for e in events %}
+  <tr><td>{{ fmt(e.created_at, '%d %b %H:%M') }}</td>
+    <td>{{ {'void': 'Void', 'discount': 'Discount', 'removed_after_send': 'Removed after send', 'cash_variance': 'Cash count'}[e.kind.value] }}{% if e.order_id %} <a href="/pos/orders/{{ e.order_id }}/receipt">#{{ e.order_id }}</a>{% endif %}</td>
+    <td>{{ names.get(e.staff_id, '—') }}</td><td>{{ names.get(e.user_id, '—') }}</td>
+    <td class="num"><span class="{{ 'neg' if e.amount < 0 }}">{{ money(e.amount, False) }}</span></td><td>{{ e.note }}</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}<p class="muted">No voids, discounts, removals or cash differences recorded in this period.</p>{% endif %}
+{% endblock %}

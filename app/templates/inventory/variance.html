@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "reports/_macros.html" import filters with context %}
+{% set tab = 'variance' %}
+{% block title %}Stock variance{% endblock %}
+{% block content %}
+{% include "inventory/_tabs.html" %}
+{{ filters('/inventory/variance', period, periods) }}
+<h3>Stock variance · {{ branch.name }} <small class="muted">{{ start.strftime('%d %b') }} – {{ end.strftime('%d %b %Y') }}</small></h3>
+<p class="muted"><strong>Used per recipes</strong> is what sales should have consumed. <strong>Unexplained</strong> is what
+  your stock counts found missing on top of that and on top of recorded waste: over-portioning, unrecorded waste, theft or a
+  wrong recipe. Above {{ alert_pct|round|int }}% of recipe usage is flagged. Count often (weekly for meat, fish, coffee and
+  alcohol) for this to be accurate.</p>
+<div class="kpis">
+  <article><small>Unexplained loss</small><strong class="{{ 'neg' if missing_value > 0 }}">{{ money(missing_value) }}</strong><small class="muted">counted items only</small></article>
+  <article><small>Recorded waste</small><strong>{{ money(waste_value) }}</strong></article>
+  <article><small>Sold but not counted</small><strong>{{ not_counted|length }}</strong><small class="muted">ingredient(s), no variance known</small></article>
+</div>
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>Ingredient</th><th class="num">Used per recipes</th><th class="num">Recorded waste</th>
+    <th class="num">Unexplained</th><th class="num">Value</th><th class="num">% of usage</th><th>Last count</th></tr></thead>
+  {% for r in rows %}{% set i = r.ingredient %}
+  <tr>
+    <td>{{ i.name }}</td>
+    <td class="num">{{ qty(r.sold|round(3)) }} {{ i.unit }}</td>
+    <td class="num">{{ qty(r.waste|round(3)) }} {{ i.unit }}</td>
+    {% if r.counted %}
+    <td class="num">{{ qty(r.missing|round(3)) }} {{ i.unit }}</td>
+    <td class="num"><span class="{{ 'neg' if r.missing_value > 0 }}">{{ money(r.missing_value, False) }}</span></td>
+    <td class="num">{% if r.pct is not none %}<span class="pct {{ 'bad' if r.alert else 'ok' }}">{{ r.pct|round(1) }}%</span>{% else %}—{% endif %}</td>
+    {% else %}
+    <td colspan="3" class="muted"><em>not counted in this period</em></td>
+    {% endif %}
+    <td>{{ fmt(r.last_count, '%d %b') if r.last_count else 'never' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

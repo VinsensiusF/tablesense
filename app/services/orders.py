@@ -4,6 +4,8 @@ from sqlmodel import Session, func, select
 
 from ..config import settings
 from ..models import (
+    AuditEvent,
+    AuditKind,
     KitchenStatus,
     MenuItem,
     Modifier,
@@ -121,13 +123,21 @@ def add_item(
     return line
 
 
-def change_qty(session: Session, order: Order, line_id: int, delta: int) -> None:
+def _audit(session: Session, order: Order, kind: AuditKind, user: User | None, amount: int, note: str = "") -> None:
+    session.add(AuditEvent(branch_id=order.branch_id, kind=kind, user_id=user.id if user else None,
+                           staff_id=order.user_id, order_id=order.id, amount=amount, note=note))
+
+
+def change_qty(session: Session, order: Order, line_id: int, delta: int, user: User | None = None) -> None:
     _ensure_open(order)
     line = session.get(OrderItem, line_id)
     if not line or line.order_id != order.id:
         raise POSError("Line not found")
     if paid_amount(session, order) and delta < 0:
         raise POSError("This bill already has payments; items can't be removed")
+    if delta < 0 and line.kitchen_status != KitchenStatus.new:
+        # The kitchen already made (or is making) it: the classic way food leaves unpaid.
+        _audit(session, order, AuditKind.removed_after_send, user, line.unit_price * min(-delta, line.qty), line.name)
     line.qty += delta
     if line.qty <= 0:
         session.delete(line)
@@ -138,12 +148,14 @@ def change_qty(session: Session, order: Order, line_id: int, delta: int) -> None
     session.commit()
 
 
-def set_discount(session: Session, order: Order, amount: int) -> None:
+def set_discount(session: Session, order: Order, amount: int, user: User | None = None) -> None:
     _ensure_open(order)
     if amount < 0:
         raise POSError("Discount can't be negative")
     if paid_amount(session, order):
         raise POSError("This bill already has payments; discount can't change")
+    if amount and amount != order.discount:
+        _audit(session, order, AuditKind.discount, user, amount)
     order.discount = amount
     recalc(session, order)
     session.commit()
@@ -207,12 +219,15 @@ def take_payment(
     return payment
 
 
-def void_order(session: Session, order: Order, reason: str) -> None:
+def void_order(session: Session, order: Order, reason: str, user: User | None = None) -> None:
     _ensure_open(order)
     if paid_amount(session, order):
         raise POSError("Orders with payments can't be voided")
     if not reason.strip():
         raise POSError("A reason is required to void an order")
+    sent = sum(line.unit_price * line.qty for line in lines(session, order) if line.kitchen_status != KitchenStatus.new)
+    _audit(session, order, AuditKind.void, user, order.subtotal,
+           reason.strip() + (" (kitchen had already started)" if sent else ""))
     order.status = OrderStatus.void
     order.void_reason = reason.strip()
     order.closed_at = datetime.now(timezone.utc)

@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     hq_url: str = ""
     node_token: str = ""
     sync_interval_seconds: int = 30
+    # Loss prevention: a closed drawer more than this far short (minor units) counts as a short shift.
+    cash_variance_tolerance: int = 20000
     # Margin alerts: a dish is flagged when its ingredient cost exceeds this % of its net price.
     target_food_cost_pct: float = 33.0
     # Suggested prices round up to this step, in minor units (IDR 500; use 10 for EUR 0.10).

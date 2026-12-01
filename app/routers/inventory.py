@@ -13,6 +13,7 @@ from ..models import (
 from ..money import MoneyError, to_minor
 from ..services import costing
 from ..services import inventory as inv
+from ..services import variance
 from ..services.errors import POSError
 from ..web import flash, templates
 
@@ -141,6 +142,19 @@ def movements(request: Request, user: User = Depends(managers), branch: Branch =
     names = {i.id: i for i in session.exec(select(Ingredient))}
     return templates.TemplateResponse(request, "inventory/movements.html",
                                       {"user": user, "branch": branch, "rows": rows, "ingredients": names})
+
+
+@router.get("/variance")
+def variance_report(request: Request, period: str | None = None, start: str | None = None, end: str | None = None,
+                    user: User = Depends(managers), branch: Branch = Depends(active_branch),
+                    session: Session = Depends(get_session)):
+    from ..services import reports as rep
+
+    d_start, d_end, period = rep.resolve_period(period or "30d", start, end)
+    data = variance.report(session, [branch.id], d_start, d_end)
+    return templates.TemplateResponse(request, "inventory/variance.html", {
+        "user": user, "branch": branch, "period": period, "periods": rep.PERIODS, "start": d_start, "end": d_end,
+        **data})
 
 
 # ------------------------------------------------------------------- recipes

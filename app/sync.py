@@ -33,7 +33,7 @@ from sqlmodel import Session, select
 
 from .config import settings
 from .models import (
-    Branch, BreakEntry, Category, DiningTable, Expense, Ingredient, IngredientCostChange, MenuItem, Modifier,
+    AuditEvent, Branch, BreakEntry, Category, DiningTable, Expense, Ingredient, IngredientCostChange, MenuItem, Modifier,
     MovementReason, Order, OrderItem, Payment, PurchaseOrder, PurchaseOrderLine, RecipeLine, ScheduledShift, Shift,
     StockMovement, Supplier, SyncOutbox, SyncState, TimeEntry, User, utcnow,
 )
@@ -42,7 +42,7 @@ from .services.errors import POSError
 # Parents before children.
 MASTER = [Branch, User, Category, MenuItem, Modifier, DiningTable, Supplier, Ingredient, RecipeLine, ScheduledShift]
 TRANSACTIONAL = [Shift, Order, OrderItem, Payment, TimeEntry, BreakEntry, PurchaseOrder, PurchaseOrderLine,
-                 StockMovement, IngredientCostChange]
+                 StockMovement, IngredientCostChange, AuditEvent]
 BY_TABLE = {m.__tablename__: m for m in MASTER + TRANSACTIONAL}
 ORDER = {m.__tablename__: i for i, m in enumerate(MASTER + TRANSACTIONAL)}
 NEVER_SENT = {"id", "node_token_hash"}
