@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 import pytest
 from sqlmodel import select
 
-from app.models import AIBriefing, AIUsage, Branch, Ingredient, MenuItem, PurchaseOrder, Shift, User
+from app.models import AIBriefing, AIUsage, Branch, MenuItem, PurchaseOrder, Shift, User
 from app.services import ai, forecast
 from app.services import orders as svc
 from app.timeutil import today
@@ -138,14 +138,14 @@ def test_pages_explain_setup_without_api_key(client, session, monkeypatch):
 
 
 def test_forecast_uses_same_weekday_history(session):
-    from app.models import Order
     branch = session.exec(select(Branch)).first()
     target = today() + timedelta(days=1)
     for weeks_back, n in ((1, 4), (2, 2)):  # 4 and 2 portions on the same weekday -> forecast 3
         o = _sell(session, ["Es Jeruk"] * n)
         when = target - timedelta(weeks=weeks_back)
-        from app.timeutil import local_to_utc
         from datetime import time
+
+        from app.timeutil import local_to_utc
         o.closed_at = local_to_utc(when, time(12))
         session.add(o)
     session.commit()
@@ -156,8 +156,9 @@ def test_forecast_uses_same_weekday_history(session):
 
 def test_ingredient_needs_and_create_purchase_orders(client, session):
     branch = session.exec(select(Branch)).first()
-    from app.timeutil import local_to_utc
     from datetime import time
+
+    from app.timeutil import local_to_utc
     # Heavy Ayam Bakar history on the coming weekdays so chicken runs short (8 kg on hand, 0.25 kg each)
     for offset in range(3):
         o = _sell(session, ["Ayam Bakar Madu"] * 20)

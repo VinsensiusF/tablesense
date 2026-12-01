@@ -11,8 +11,22 @@ from app import sync
 from app.db import make_engine
 from app.main import app
 from app.models import (
-    Branch, Ingredient, MenuItem, Order, OrderItem, OrderStatus, OrderType, Payment, PaymentMethod, POStatus,
-    PurchaseOrder, StockMovement, Supplier, SyncOutbox, TimeEntry, User,
+    Branch,
+    Ingredient,
+    MenuItem,
+    Order,
+    OrderItem,
+    OrderStatus,
+    OrderType,
+    Payment,
+    PaymentMethod,
+    POStatus,
+    PurchaseOrder,
+    StockMovement,
+    Supplier,
+    SyncOutbox,
+    TimeEntry,
+    User,
 )
 from app.services import attendance, orders, shifts
 from app.services import inventory as inv

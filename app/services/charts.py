@@ -62,7 +62,7 @@ def column_chart(points: list[tuple[str, int, str]], label_every: int = 1, money
     slot = plot_w / max(len(points), 1)
     bar_w = min(24, slot - 2)  # 2px surface gap minimum between neighbours
     bars = []
-    for i, ((label, raw, heading), v) in enumerate(zip(points, values)):
+    for i, ((label, raw, heading), v) in enumerate(zip(points, values, strict=True)):
         h = v / top * plot_h if top else 0
         x = PAD_L + i * slot + (slot - bar_w) / 2
         y = PAD_T + plot_h - h

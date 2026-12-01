@@ -3,7 +3,15 @@ from decimal import Decimal
 from sqlmodel import select
 
 from app.models import (
-    Branch, Ingredient, MenuItem, Modifier, MovementReason, POStatus, PurchaseOrder, StockMovement, Supplier,
+    Branch,
+    Ingredient,
+    MenuItem,
+    Modifier,
+    MovementReason,
+    POStatus,
+    PurchaseOrder,
+    StockMovement,
+    Supplier,
 )
 from app.services import inventory as inv
 from tests.conftest import login
@@ -95,7 +103,7 @@ def test_low_stock_suggestion_tops_up_to_par(client, session):
     supplier = session.exec(select(Supplier)).first()
     client.post("/inventory/purchases", data={"supplier_id": supplier.id, "from_low_stock": "true"})
     po = session.exec(select(PurchaseOrder)).one()
-    lines = {session.get(Ingredient, l.ingredient_id).name: l.quantity for l in inv.po_lines(session, po)}
+    lines = {session.get(Ingredient, x.ingredient_id).name: x.quantity for x in inv.po_lines(session, po)}
     # Noodles: 2 on hand, reorder at 3, par 10 -> order 8
     assert lines == {"Noodles": Decimal("8")}
 

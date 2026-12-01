@@ -33,9 +33,33 @@ from sqlmodel import Session, select
 
 from .config import settings
 from .models import (
-    AuditEvent, Branch, BreakEntry, Category, DiningTable, Expense, Ingredient, IngredientCostChange, MenuItem, Modifier,
-    MovementReason, Order, OrderItem, Payment, PaymentIntent, PurchaseOrder, PurchaseOrderLine, RecipeLine, ScheduledShift, Shift,
-    StockMovement, Supplier, SyncOutbox, SyncState, TimeEntry, User, utcnow,
+    AuditEvent,
+    Branch,
+    BreakEntry,
+    Category,
+    DiningTable,
+    Expense,
+    Ingredient,
+    IngredientCostChange,
+    MenuItem,
+    Modifier,
+    MovementReason,
+    Order,
+    OrderItem,
+    Payment,
+    PaymentIntent,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    RecipeLine,
+    ScheduledShift,
+    Shift,
+    StockMovement,
+    Supplier,
+    SyncOutbox,
+    SyncState,
+    TimeEntry,
+    User,
+    utcnow,
 )
 from .services.errors import POSError
 

@@ -8,12 +8,20 @@ from sqlmodel import Session, select
 from ..db import get_session
 from ..deps import MANAGERS, active_branch, require_roles
 from ..models import (
-    Branch, Ingredient, IngredientCostChange, MenuItem, Modifier, POStatus, PurchaseOrder, StockMovement, Supplier, User,
+    Branch,
+    Ingredient,
+    IngredientCostChange,
+    MenuItem,
+    Modifier,
+    POStatus,
+    PurchaseOrder,
+    StockMovement,
+    Supplier,
+    User,
 )
 from ..money import MoneyError, to_minor
-from ..services import costing
+from ..services import costing, variance
 from ..services import inventory as inv
-from ..services import variance
 from ..services.errors import POSError
 from ..web import flash, templates
 

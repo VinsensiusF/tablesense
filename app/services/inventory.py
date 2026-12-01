@@ -4,8 +4,18 @@ from decimal import Decimal, InvalidOperation
 from sqlmodel import Session, func, select
 
 from ..models import (
-    Ingredient, IngredientCostChange, MenuItem, MovementReason, Order, OrderItem, POStatus, PurchaseOrder, PurchaseOrderLine, RecipeLine,
-    StockMovement, User,
+    Ingredient,
+    IngredientCostChange,
+    MenuItem,
+    MovementReason,
+    Order,
+    OrderItem,
+    POStatus,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    RecipeLine,
+    StockMovement,
+    User,
 )
 from .errors import POSError
 

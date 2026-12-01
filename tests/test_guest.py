@@ -8,8 +8,18 @@ from sqlmodel import select
 from app import payments
 from app.main import app
 from app.models import (
-    Branch, DiningTable, KitchenStatus, MenuItem, Modifier, Order, OrderItem, OrderStatus, Payment, PaymentIntent,
-    PaymentMethod, User,
+    Branch,
+    DiningTable,
+    KitchenStatus,
+    MenuItem,
+    Modifier,
+    Order,
+    OrderItem,
+    OrderStatus,
+    Payment,
+    PaymentIntent,
+    PaymentMethod,
+    User,
 )
 from app.services import guest, shifts
 from tests.conftest import login
@@ -76,7 +86,7 @@ def test_bad_token_and_flooding_are_refused(phone, session, table):
     assert "at most" in phone.post(f"/t/{table.qr_token}/order").text
     for _ in range(4):
         phone.post(f"/t/{table.qr_token}/cart/0/remove")
-    for i in range(4):
+    for _ in range(4):
         phone.post(f"/t/{table.qr_token}/cart", data={"item": kopi.id})
         r = phone.post(f"/t/{table.qr_token}/order")
     assert "wait a moment" in r.text

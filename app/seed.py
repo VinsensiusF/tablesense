@@ -11,11 +11,29 @@ from decimal import Decimal
 from sqlmodel import Session, select
 
 from .db import engine, init_db
-
 from .models import (
-    AuditEvent, Branch, Category, DiningTable, Ingredient, MenuItem, Modifier, MovementReason, RecipeLine, Role, StockMovement,
-    ScheduledShift, Supplier, TimeEntry, BreakEntry, User, Expense, ExpenseCategory, Order, Payment, PaymentMethod,
-    OrderType, POStatus, Shift,
+    AuditEvent,
+    Branch,
+    BreakEntry,
+    Category,
+    DiningTable,
+    Expense,
+    ExpenseCategory,
+    Ingredient,
+    MenuItem,
+    Modifier,
+    MovementReason,
+    OrderType,
+    PaymentMethod,
+    POStatus,
+    RecipeLine,
+    Role,
+    ScheduledShift,
+    Shift,
+    StockMovement,
+    Supplier,
+    TimeEntry,
+    User,
 )
 from .security import hash_pin
 from .timeutil import local_to_utc, today
@@ -287,7 +305,8 @@ def seed(session: Session, owner_pin: str, demo: bool, history_days: int = 0) ->
     if demo and history_days:
         print(f"Generating {history_days} days of demo sales for 2 branches (takes about a minute)...")
         seed_sales_history(session, history_days)
-    print("Seeded. Log in as Owner with your PIN." + (" Demo PINs: manager 2222, cashier 1111, kitchen 3333" + (", Kemang cashier 4444." if history_days else ".") if demo else ""))
+    pins = " Demo PINs: manager 2222, cashier 1111, kitchen 3333" + (", Kemang cashier 4444." if history_days else ".")
+    print("Seeded. Log in as Owner with your PIN." + (pins if demo else ""))
 
 
 def main() -> None:

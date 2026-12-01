@@ -12,7 +12,16 @@ from decimal import Decimal
 from sqlmodel import Session, select
 
 from ..models import (
-    Branch, Expense, MovementReason, Order, OrderItem, OrderStatus, OrderType, Payment, RecipeLine, StockMovement,
+    Branch,
+    Expense,
+    MovementReason,
+    Order,
+    OrderItem,
+    OrderStatus,
+    OrderType,
+    Payment,
+    RecipeLine,
+    StockMovement,
 )
 from ..timeutil import as_utc, day_bounds_utc, local, today
 from . import attendance

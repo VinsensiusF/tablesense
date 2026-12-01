@@ -1,5 +1,4 @@
 from datetime import date, time, timedelta
-from decimal import Decimal
 
 from sqlmodel import select
 

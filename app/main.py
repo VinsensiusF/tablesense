@@ -42,6 +42,9 @@ async def _sync_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.secret_key == "dev-only-change-me" and not settings.database_url.startswith("sqlite"):
+        # The key signs login sessions; a known key would let anyone forge an owner login.
+        raise RuntimeError("Set TS_SECRET_KEY to a long random string before running in production.")
     init_db()
     task = asyncio.create_task(_sync_loop()) if settings.mode == "node" else None
     yield
