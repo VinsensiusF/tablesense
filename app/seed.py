@@ -15,7 +15,7 @@ from .db import engine, init_db
 from .models import (
     Branch, Category, DiningTable, Ingredient, MenuItem, Modifier, MovementReason, RecipeLine, Role, StockMovement,
     ScheduledShift, Supplier, TimeEntry, BreakEntry, User, Expense, ExpenseCategory, Order, Payment, PaymentMethod,
-    OrderType, Shift,
+    OrderType, POStatus, Shift,
 )
 from .security import hash_pin
 from .timeutil import local_to_utc, today
@@ -199,6 +199,15 @@ def seed_sales_history(session: Session, days: int) -> None:
                                           reason=MovementReason.purchase, unit_cost=ing.unit_cost,
                                           created_at=datetime.now(timezone.utc) - timedelta(days=1), note="demo restock"))
     session.commit()
+    # A chicken price spike, so the Margins page has something to say.
+    from .services import inventory as inv
+
+    supplier = session.exec(select(Supplier)).first()
+    chicken = session.exec(select(Ingredient).where(Ingredient.name == "Chicken")).first()
+    if supplier and chicken:
+        po = inv.create_po(session, main.id, supplier.id, owner, note="demo: chicken price spike")
+        inv.add_po_line(session, po, chicken.id, Decimal(5), 350000)  # 70.000 / kg
+        inv.set_po_status(session, po, POStatus.received, owner)
 
 
 def seed(session: Session, owner_pin: str, demo: bool, history_days: int = 0) -> None:

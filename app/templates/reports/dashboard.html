@@ -20,6 +20,11 @@
     <strong class="{{ 'neg' if s.prime_cost_pct and s.prime_cost_pct > 65 }}">{{ pct(s.prime_cost_pct) }}</strong>{{ delta(s.prime_cost_pct, prev.prime_cost_pct, True, True) }}</article>
   <article><small>Sales per labor hour</small><strong>{{ money(s.sales_per_labor_hour|round|int) if s.sales_per_labor_hour else '—' }}</strong>{{ delta(s.sales_per_labor_hour, prev.sales_per_labor_hour) }}</article>
 </div>
+{% if margin_alerts %}
+<p class="flash error">{{ margin_alerts|length }} dish(es) over food-cost target after ingredient price changes:
+  {% for r in margin_alerts[:3] %}{{ r.item.name }} {{ r.pct|round(1) }}% (suggest {{ money(r.suggested_price) }}){{ ', ' if not loop.last }}{% endfor %}{{ '…' if margin_alerts|length > 3 }}.
+  <a href="/inventory/recipes">Review margins</a></p>
+{% endif %}
 {% if s.recipe_coverage is not none and s.recipe_coverage < 90 %}
 <p class="flash">Only {{ s.recipe_coverage|round|int }}% of sales come from dishes with a recipe, so food cost is understated. <a href="/inventory/recipes">Complete recipes</a></p>
 {% endif %}

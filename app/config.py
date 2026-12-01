@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     tax_rate: float = 0.10
     tax_inclusive: bool = False
     service_charge_rate: float = 0.0
+    # Margin alerts: a dish is flagged when its ingredient cost exceeds this % of its net price.
+    target_food_cost_pct: float = 33.0
+    # Suggested prices round up to this step, in minor units (IDR 500; use 10 for EUR 0.10).
+    price_rounding: int = 500
 
 
 settings = Settings()

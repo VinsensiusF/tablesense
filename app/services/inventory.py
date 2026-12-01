@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from sqlmodel import Session, func, select
 
 from ..models import (
-    Ingredient, MenuItem, MovementReason, Order, OrderItem, POStatus, PurchaseOrder, PurchaseOrderLine, RecipeLine,
+    Ingredient, IngredientCostChange, MenuItem, MovementReason, Order, OrderItem, POStatus, PurchaseOrder, PurchaseOrderLine, RecipeLine,
     StockMovement, User,
 )
 from .errors import POSError
@@ -65,6 +65,12 @@ def recipe(session: Session, menu_item_id: int | None = None, modifier_id: int |
     return list(session.exec(q.order_by(RecipeLine.id)))
 
 
+def recipe_lines_for(session: Session, ingredient_ids: set[int]) -> list[RecipeLine]:
+    if not ingredient_ids:
+        return []
+    return list(session.exec(select(RecipeLine).where(RecipeLine.ingredient_id.in_(ingredient_ids))))
+
+
 def portion_cost(session: Session, menu_item_id: int | None = None, modifier_id: int | None = None) -> Decimal:
     """Ingredient cost of one portion, in minor units."""
     total = ZERO
@@ -109,11 +115,16 @@ def consume_order(session: Session, order: Order, user: User | None) -> None:
     """
     usage: dict[int, Decimal] = defaultdict(lambda: ZERO)
     for line in session.exec(select(OrderItem).where(OrderItem.order_id == order.id)):
-        for r in recipe(session, menu_item_id=line.menu_item_id):
-            usage[r.ingredient_id] += Decimal(r.quantity) * line.qty
+        lines = recipe(session, menu_item_id=line.menu_item_id)
         for mid in filter(None, line.modifier_ids.split(",")):
-            for r in recipe(session, modifier_id=int(mid)):
-                usage[r.ingredient_id] += Decimal(r.quantity) * line.qty
+            lines += recipe(session, modifier_id=int(mid))
+        unit_cost = ZERO
+        for r in lines:
+            usage[r.ingredient_id] += Decimal(r.quantity) * line.qty
+            unit_cost += Decimal(r.quantity) * Decimal(session.get(Ingredient, r.ingredient_id).unit_cost)
+        # COGS snapshot at today's cost (same cost the stock movements record).
+        line.unit_cost = int(unit_cost.quantize(Decimal(1), rounding="ROUND_HALF_UP"))
+        session.add(line)
     for ingredient_id, qty in usage.items():
         ing = session.get(Ingredient, ingredient_id)
         _move(session, order.branch_id, ing, -qty, MovementReason.sale, user, order_id=order.id)
@@ -231,11 +242,15 @@ def _receive(session: Session, po: PurchaseOrder, user: User) -> None:
         # Weighted average cost: blend old stock value with the new delivery,
         # so food-cost % follows real purchase prices.
         current = on_hand(session, po.branch_id, ing.id).get(ing.id, ZERO)
+        old_avg = Decimal(ing.unit_cost)
         if current > 0:
             ing.unit_cost = (current * Decimal(ing.unit_cost) + qty * new_cost) / (current + qty)
         else:
             ing.unit_cost = new_cost
         ing.unit_cost = Decimal(ing.unit_cost).quantize(Decimal("0.0001"))
+        ing.last_cost = new_cost.quantize(Decimal("0.0001"))
         session.add(ing)
+        session.add(IngredientCostChange(ingredient_id=ing.id, branch_id=po.branch_id, purchase_order_id=po.id,
+                                         purchase_price=ing.last_cost, old_avg=old_avg, new_avg=ing.unit_cost))
         _move(session, po.branch_id, ing, qty, MovementReason.purchase, user, purchase_order_id=po.id)
     po.received_at = datetime.now(timezone.utc)
