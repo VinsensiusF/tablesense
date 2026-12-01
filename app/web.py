@@ -33,3 +33,28 @@ def pop_flashes(request: Request) -> list[dict]:
 
 
 templates.env.globals["pop_flashes"] = pop_flashes
+
+
+def sync_banner() -> dict | None:
+    """Node mode only: a one-line connection status shown on every page."""
+    if settings.mode != "node":
+        return None
+    from sqlmodel import Session
+
+    from . import sync
+    from .db import engine
+
+    with Session(engine) as s:
+        st = sync.status(s)
+    if not st["configured"]:
+        return {"kind": "warn", "text": "Branch server isn't connected to HQ yet (see Sync)."}
+    if st["online"] and not st["pending"]:
+        return None
+    if st["online"]:
+        return {"kind": "info", "text": f"Sending {st['pending']} change(s) to HQ…"}
+    since = st["oldest_pending"]
+    return {"kind": "warn", "text": f"Offline from HQ. Everything keeps working here; {st['pending']} change(s) "
+                                    f"will sync automatically" + (f" (waiting since {fmt(since, '%H:%M')})." if since else ".")}
+
+
+templates.env.globals["sync_banner"] = sync_banner

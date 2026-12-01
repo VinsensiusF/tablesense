@@ -34,7 +34,14 @@ MANAGERS = (Role.owner, Role.manager)
 def active_branch(
     request: Request, user: User = Depends(current_user), session: Session = Depends(get_session)
 ) -> Branch:
-    """Staff are pinned to their branch; users without one (owner) pick a branch, stored in the session."""
+    """Staff are pinned to their branch; users without one (owner) pick a branch, stored in the session.
+    A branch server only ever works as its own branch."""
+    from . import sync
+
+    if sync.role_of(session) == "node":
+        node_branch = sync.node_branch_id(session)
+        if node_branch:
+            return session.get(Branch, node_branch)
     branch_id = user.branch_id or request.session.get("branch_id")
     branch = session.get(Branch, branch_id) if branch_id else None
     if not branch or not branch.active:

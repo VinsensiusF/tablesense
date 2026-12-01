@@ -101,3 +101,8 @@ table.pnl tr.sub td { font-weight: 600; border-top: 1px solid var(--pico-muted-b
 .quad.star { border-top: 3px solid #1b6b3a; } .quad.plowhorse { border-top: 3px solid #b26b00; }
 .quad.puzzle { border-top: 3px solid #2a6fdb; } .quad.dog { border-top: 3px solid #b42318; }
 mark.cls.star { background: #e8f7ee; } mark.cls.plowhorse { background: #fff4e0; } mark.cls.puzzle { background: #e6efff; } mark.cls.dog { background: #fdecec; }
+
+.sync-banner { margin: 0; padding: .4rem 1rem; font-size: .85rem; }
+.sync-banner.warn { background: #fef3c7; }
+.sync-banner.info { background: #e0f2fe; }
+.sync-banner a { color: #374151; text-decoration: none; }
