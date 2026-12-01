@@ -302,3 +302,38 @@ class Expense(SQLModel, table=True):
     note: str = ""
     user_id: int | None = Field(default=None, foreign_key="user.id")
     created_at: datetime = Field(default_factory=utcnow)
+
+
+# ----------------------------------------------------------------------- AI
+
+
+class AIMessage(SQLModel, table=True):
+    """Assistant chat history (plain text turns), per user."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    role: str  # "user" | "assistant"
+    content: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AIBriefing(SQLModel, table=True):
+    """Cached daily owner briefing, so it is generated (and paid for) once per day and scope."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    day: date = Field(index=True)
+    scope: str = Field(index=True)  # "all" or a branch id
+    content: str
+    model: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AIUsage(SQLModel, table=True):
+    """Token usage per call, to show what the AI features cost."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    feature: str  # "assistant" | "briefing"
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    created_at: datetime = Field(default_factory=utcnow, index=True)

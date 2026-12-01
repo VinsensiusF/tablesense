@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Daily briefing{% endblock %}
+{% block content %}
+{% include "ai/_tabs.html" %}
+{% if not ai_enabled %}{% include "ai/_setup.html" %}{% else %}
+<form method="get" class="filters">
+  <input type="date" name="day" value="{{ day }}" onchange="this.form.submit()" aria-label="Day">
+  {% if branches_all|length > 1 and not user.branch_id %}
+  <select name="branch" onchange="this.form.submit()" aria-label="Branch">
+    <option value="all" {{ 'selected' if branch_key == 'all' }}>All branches</option>
+    {% for b in branches_all %}<option value="{{ b.id }}" {{ 'selected' if branch_key == b.id|string }}>{{ b.name }}</option>{% endfor %}
+  </select>{% endif %}
+</form>
+<article class="briefing">
+  <header><strong>Briefing for {{ day.strftime('%A %d %B %Y') }}</strong> <small class="muted">{{ scope|map(attribute='name')|join(', ') }}</small></header>
+  {% if error %}<p class="flash error">{{ error }}</p>
+  {% elif briefing %}<div class="briefing-text">{{ briefing.content }}</div>
+  <footer class="muted small-note">Generated {{ fmt(briefing.created_at, '%d %b %H:%M') }} with {{ briefing.model }} ·
+    <form method="post" action="/ai/briefing/refresh" class="inline"><input type="hidden" name="branch" value="{{ branch_key }}"><input type="hidden" name="day" value="{{ day }}"><button class="small outline">Regenerate</button></form></footer>
+  {% endif %}
+</article>
+{% endif %}
+{% include "ai/_footer.html" %}
+{% endblock %}

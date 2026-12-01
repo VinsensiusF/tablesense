@@ -13,6 +13,18 @@ class Settings(BaseSettings):
     business_name: str = "TableSense Demo"
     timezone: str = "Asia/Jakarta"  # restaurant local time, used for reports, rosters and receipts
     late_grace_minutes: int = 5
+
+    # AI (optional). Without a key, forecasting and menu engineering still work (they run locally);
+    # the assistant and daily briefing need a Claude API key.
+    anthropic_api_key: str = ""  # TS_ANTHROPIC_API_KEY; falls back to the standard ANTHROPIC_API_KEY
+    ai_model: str = "claude-haiku-5-5"  # cheapest current model; set claude-opus-5-5 for deeper analysis
+    ai_language: str = "English"  # e.g. "Bahasa Indonesia"
+
+    @property
+    def ai_key(self) -> str:
+        import os
+
+        return self.anthropic_api_key or os.environ.get("ANTHROPIC_API_KEY", "")
     # Defaults fit an Indonesian restaurant: IDR, 10% PB1 added on top.
     # Spain example: currency=EUR, currency_decimals=2, tax_rate=0.10, tax_inclusive=true, service_charge_rate=0
     currency: str = "IDR"

@@ -2,7 +2,7 @@
 
 **An AI-powered point of sale for restaurants.** It covers table service, the kitchen display, cash shifts and multi-branch back-office, built with Python and designed to grow into inventory, staff attendance, financial reporting and AI insights.
 
-> Status: **Phase 4 of 6.** Core sales, inventory, staff attendance, and financial reporting with multi-branch KPIs are done. AI insights are next.
+> Status: **Phase 5 of 6.** Core sales, inventory, staff attendance, financial reporting with multi-branch KPIs, and AI insights are done.
 
 ![Financial dashboard](docs/dashboard.png)
 
@@ -64,6 +64,20 @@
 | **Honesty check** | Warns when dishes without recipes make food cost look better than it is |
 
 ![Branch KPIs](docs/branch-kpis.png)
+
+### AI insights (Phase 5)
+
+| Area | What it does | Needs API key? |
+|---|---|---|
+| **Ask your data** | Chat with Claude about sales, costs, stock and staff ("Why was Tuesday slow?", "Who was late most this month?") | Yes |
+| **Daily briefing** | A short morning summary of yesterday vs last week, cost health, low stock, staff issues and what to prep for tomorrow, cached once per day | Yes |
+| **Demand forecast** | Expected portions per dish for the next 1–7 days, from the same weekday over the last 4 weeks | No |
+| **Smart reorder** | Forecast × recipes − stock on hand = what to buy; one click creates a draft purchase order per supplier | No |
+| **Menu engineering** | Stars, plowhorses, puzzles and dogs (Kasavana & Smith) with a concrete action for each | No |
+
+**How the assistant stays safe and accurate:** Claude never touches the database. It can only call seven read-only, pre-aggregated tools (`app/services/ai.py`), which reuse the same code as the dashboards, so every number it quotes is one you can find on a report. Managers' tools are scoped to their own branch. The default model is **Claude Haiku 5.5** (a question costs a fraction of a cent), and the AI page shows this month's call count and estimated cost.
+
+![Menu engineering](docs/menu-engineering.png)
 
 ![Order screen](docs/order-screen.png)
 
@@ -127,6 +141,8 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 | `TS_SERVICE_CHARGE_RATE` | `0`–`0.10` | `0` |
 | `TS_TIMEZONE` | `Asia/Jakarta` | `Europe/Madrid` |
 | `TS_LATE_GRACE_MINUTES` | `5` | `5` |
+| `TS_ANTHROPIC_API_KEY` | optional, enables the assistant and briefing | |
+| `TS_AI_MODEL` / `TS_AI_LANGUAGE` | `claude-haiku-5-5` / `Bahasa Indonesia` | `claude-haiku-5-5` / `Spanish` |
 
 ## Roadmap
 
@@ -134,7 +150,7 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 2. ~~Inventory and logistics~~ ✅
 3. ~~Staff attendance~~ ✅
 4. ~~Finance and KPIs~~ ✅
-5. **AI:** "ask your sales data" in plain language, daily owner briefings, demand forecasts and reorder suggestions
+5. ~~AI insights~~ ✅
 6. **Extras:** ESC/POS direct printing, offline mode and Alembic migrations
 
 ## License
