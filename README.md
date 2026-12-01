@@ -111,11 +111,16 @@ Deployment, branch servers, upgrades and every setting: [docs/deployment.md](doc
 ## Testing
 
 ```bash
-ruff check app tests
-pytest -q
+ruff check app tests e2e
+pytest -q                     # unit and integration tests
+
+pip install -r requirements-e2e.txt && python -m playwright install chromium
+pytest e2e --browser chromium  # end-to-end, in a real browser
 ```
 
-95 tests cover money and tax maths, order flow, stock deduction, costing, attendance, reports, sync (including idempotent re-push, read-only guards and id translation), migrations, PIN throttling, printing, loss rules, tips, guest ordering, campaign rewards and time windows, promo codes, reservations, WhatsApp links and the language toggle. CI runs lint and tests on every push.
+117 tests cover money and tax maths, order flow, stock deduction, costing, attendance, reports, sync (including idempotent re-push, read-only guards and id translation), migrations, PIN throttling, printing, loss rules, tips, guest ordering, campaign rewards and time windows, promo codes, reservations, WhatsApp links and the language toggle, plus edge cases such as comped bills, double payments, cross-branch permissions and overlapping attendance corrections.
+
+The end-to-end suite starts a real server on a fresh, migrated database with the demo restaurant and drives it with Playwright: login and PIN errors, a dine-in order through the kitchen screen to a split card/cash payment, manager discount and void, comped bills, promo codes, guest QR ordering paid with (mock) QRIS, reservations with double-booking, the clock station, the language toggle and role permissions. CI runs lint, tests and the browser suite on every push.
 
 ## Project structure
 
@@ -130,6 +135,7 @@ app/
   printing.py  ESC/POS receipt and kitchen tickets
   i18n.py      English / Bahasa Indonesia strings
 tests/         pytest suite
+e2e/           Playwright end-to-end suite
 deploy/        Caddyfile; docker-compose files at the root
 docs/          architecture, features, deployment, screenshots
 ```
