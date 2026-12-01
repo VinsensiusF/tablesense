@@ -8,6 +8,7 @@
   <table>
     {% for m, amt in summary.by_method.items() %}<tr><td>{{ m|upper }}</td><td class="num">{{ money(amt) }}</td></tr>{% endfor %}
     <tr class="total"><td>Takings ({{ summary.orders }} orders)</td><td class="num">{{ money(summary.takings) }}</td></tr>
+    {% if summary.tips %}<tr><td>Tips (all methods, shared via Attendance → Tips)</td><td class="num">{{ money(summary.tips) }}</td></tr>{% endif %}
     <tr><td>Expected cash in drawer</td><td class="num">{{ money(summary.expected_cash) }}</td></tr>
   </table>
   {% if summary.open_orders %}<p class="flash error">{{ summary.open_orders }} order(s) still open.</p>{% endif %}

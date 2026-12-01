@@ -93,6 +93,8 @@ def receipt(order, branch, lines, payments, table=None, cashier: str = "") -> by
     for p in payments:
         shown = p.tendered if p.method.value == "cash" and p.tendered else p.amount
         t.pair(p.method.value.upper(), format_money(shown, False))
+        if p.tip:
+            t.pair("Tip, thank you!", format_money(p.tip, False))
         change += p.change
     if change:
         t.pair("Change", format_money(change, False))

@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     hq_url: str = ""
     node_token: str = ""
     sync_interval_seconds: int = 30
+    # Service charge and tips shared with staff by hours worked. Share < 1 keeps part of the
+    # service charge for the house (e.g. 0.9 = 10% kept for breakage/training).
+    service_charge_staff_share: float = 1.0
+    # Points per hour by role; a role left out (or 0) gets nothing. Owners never take a share.
+    tip_weights: str = "manager=1.5,cashier=1,kitchen=1"
     # Loss prevention: a closed drawer more than this far short (minor units) counts as a short shift.
     cash_variance_tolerance: int = 20000
     # Margin alerts: a dish is flagged when its ingredient cost exceeds this % of its net price.

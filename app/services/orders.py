@@ -181,6 +181,7 @@ def take_payment(
     method: PaymentMethod,
     amount: int,
     tendered: int | None = None,
+    tip: int = 0,
 ) -> Payment:
     """Apply a (possibly partial) payment. Several payments = split bill."""
     _ensure_open(order)
@@ -194,18 +195,20 @@ def take_payment(
     if amount > due:
         raise POSError("Amount is more than the remaining balance")
 
+    if tip < 0:
+        raise POSError("Tip can't be negative")
     change = 0
     if method == PaymentMethod.cash:
-        tendered = amount if tendered is None else tendered
-        if tendered < amount:
-            raise POSError("Cash tendered is less than the amount")
-        change = tendered - amount
+        tendered = amount + tip if tendered is None else tendered
+        if tendered < amount + tip:
+            raise POSError("Cash tendered is less than the amount" + (" plus tip" if tip else ""))
+        change = tendered - amount - tip
     else:
-        tendered = amount
+        tendered = amount + tip
 
     payment = Payment(
         order_id=order.id, shift_id=shift.id, user_id=user.id, method=method,
-        amount=amount, tendered=tendered, change=change,
+        amount=amount, tendered=tendered, change=change, tip=tip,
     )
     session.add(payment)
     if amount == due:

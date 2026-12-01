@@ -7,6 +7,19 @@
 <h3>Menu engineering <small class="muted">{{ range_text }}</small></h3>
 <p class="muted small-note">Each dish is scored on popularity (popular = at least {{ me.popularity_threshold or '—' }} sold, 70% of an equal share)
   and profit per plate (net price − recipe cost, compared with the menu's average{% if me.margin_threshold %} of {{ money(me.margin_threshold|round|int) }}{% endif %}).</p>
+{% if me.actions %}
+<article>
+  <header><strong>Do these first</strong> <small class="muted">ranked by profit a month</small></header>
+  <table>
+  {% for r in me.actions[:5] %}
+  <tr><td><mark class="cls {{ r.class }}">{{ r.class }}</mark> <strong>{{ r.item.name }}</strong><br><small>{{ r.action_text }}</small></td>
+    <td class="num">{% if r.action == 'reprice' %}<form method="post" action="/ai/menu/{{ r.item.id }}/price" style="margin:0">
+        <input type="hidden" name="price" value="{{ r.new_price }}"><button class="small">Set {{ money(r.new_price, False) }}</button></form>
+      {% elif r.action == 'drop' %}<form method="post" action="/ai/menu/{{ r.item.id }}/hide" style="margin:0"><button class="small outline secondary">Take off menu</button></form>{% endif %}</td></tr>
+  {% endfor %}
+  </table>
+</article>
+{% endif %}
 <div class="quadrants">
   {% for cls, label, icon in [('star','Stars','★'), ('plowhorse','Plowhorses','🐴'), ('puzzle','Puzzles','?'), ('dog','Dogs','✕')] %}
   {% set dishes = me.rows|selectattr('class', 'equalto', cls)|list %}
@@ -19,7 +32,7 @@
 </div>
 <div class="table-scroll">
 <table class="striped">
-  <thead><tr><th>Dish</th><th>Class</th><th class="num">Sold</th><th class="num">Mix</th><th class="num">Price</th><th class="num">Cost/plate</th><th class="num">Profit/plate</th><th class="num">Total profit</th></tr></thead>
+  <thead><tr><th>Dish</th><th>Class</th><th class="num">Sold</th><th class="num">Mix</th><th class="num">Price</th><th class="num">Cost/plate</th><th class="num">Profit/plate</th><th class="num">Total profit</th><th>Next step</th></tr></thead>
   {% for r in me.rows %}
   <tr><td>{{ r.item.name }}</td>
       <td>{% if r.class %}<mark class="cls {{ r.class }}">{{ r.class }}</mark>{% else %}<a href="/inventory/recipes/{{ r.item.id }}">add recipe</a>{% endif %}</td>
@@ -27,7 +40,8 @@
       <td class="num">{{ money(r.item.price, False) }}</td>
       <td class="num">{{ money(r.cost|round|int, False) if r.has_recipe else '—' }}</td>
       <td class="num">{{ money(r.margin|round|int, False) if r.has_recipe else '—' }}</td>
-      <td class="num">{{ money(r.total_margin|round|int, False) if r.has_recipe else '—' }}</td></tr>
+      <td class="num">{{ money(r.total_margin|round|int, False) if r.has_recipe else '—' }}</td>
+      <td><small>{{ r.action_text }}</small></td></tr>
   {% endfor %}
 </table>
 </div>

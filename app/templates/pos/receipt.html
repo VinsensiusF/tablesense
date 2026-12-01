@@ -27,6 +27,7 @@
     <tr><td>{{ settings.tax_label }}{% if settings.tax_inclusive %} (incl.){% endif %}</td><td class="r">{{ money(order.tax, False) }}</td></tr>
     <tr class="b"><td>TOTAL</td><td class="r">{{ money(order.total) }}</td></tr>
     {% for p in payments %}<tr><td>{{ p.method.value|upper }}</td><td class="r">{{ money(p.tendered if p.method.value == 'cash' else p.amount, False) }}</td></tr>{% endfor %}
+    {% for p in payments if p.tip %}<tr><td>Tip, thank you!</td><td class="r">{{ money(p.tip, False) }}</td></tr>{% endfor %}
     {% if change %}<tr><td>Change</td><td class="r">{{ money(change, False) }}</td></tr>{% endif %}
   </table>
   <hr>
