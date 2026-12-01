@@ -21,12 +21,13 @@ from ..models import (
     OrderType,
     Payment,
     PaymentMethod,
+    ProviderRefund,
     Reservation,
     ReservationStatus,
     User,
 )
 from ..money import MoneyError, format_money, to_minor
-from ..services import campaigns
+from ..services import campaigns, refunds
 from ..services import orders as svc
 from ..services import reservations as res
 from ..services.errors import POSError
@@ -286,7 +287,9 @@ def receipt(
         request,
         "pos/receipt.html",
         {"user": user, "branch": branch, "order": order, "table": table, "lines": svc.lines(session, order),
-         "payments": payments, "change": sum(p.change for p in payments)},
+         "payments": payments, "change": sum(p.change for p in payments),
+         "provider_refunds": refunds.for_order(session, order),
+         "manual_refunds": refunds.manual(session, order) if order.status.value == "refunded" else {}},
     )
 
 
@@ -330,11 +333,40 @@ def refund(
     order = _order_or_404(session, order_id, branch)
     try:
         svc.refund_order(session, order, current_shift(session, branch.id), user, reason, food_wasted == "on")
-        flash(request, f"Order #{order.id} refunded. Give back {format_money(order.total)}; card and QRIS refunds go "
-                       "back through the terminal or the provider's dashboard.", "success")
     except POSError as exc:
         session.rollback()
         flash(request, str(exc), "error")
+        return RedirectResponse(f"/pos/orders/{order.id}/receipt", status_code=303)
+    refunds.send_for_order(session, order)  # online QRIS goes back now, or is queued until it can
+    flash(request, translate("Order #{id} refunded. Below: what went back automatically and what to return by hand.",
+                             lang_of(request), id=order.id), "success")
+    return RedirectResponse(f"/pos/orders/{order.id}/receipt", status_code=303)
+
+
+def _provider_refund_or_404(session: Session, refund_id: int, order: Order) -> ProviderRefund:
+    r = session.get(ProviderRefund, refund_id)
+    if not r or r.order_id != order.id:
+        raise HTTPException(status_code=404, detail="Refund not found")
+    return r
+
+
+@router.post("/orders/{order_id}/refunds/{refund_id}/retry")
+def retry_provider_refund(
+    order_id: int, refund_id: int, user: User = Depends(managers), branch: Branch = Depends(active_branch),
+    session: Session = Depends(get_session),
+):
+    order = _order_or_404(session, order_id, branch)
+    refunds.retry(session, _provider_refund_or_404(session, refund_id, order))
+    return RedirectResponse(f"/pos/orders/{order.id}/receipt", status_code=303)
+
+
+@router.post("/orders/{order_id}/refunds/{refund_id}/done")
+def provider_refund_done_by_hand(
+    order_id: int, refund_id: int, user: User = Depends(managers), branch: Branch = Depends(active_branch),
+    session: Session = Depends(get_session),
+):
+    order = _order_or_404(session, order_id, branch)
+    refunds.mark_done(session, _provider_refund_or_404(session, refund_id, order), user)
     return RedirectResponse(f"/pos/orders/{order.id}/receipt", status_code=303)
 
 

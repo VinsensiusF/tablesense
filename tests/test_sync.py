@@ -275,3 +275,45 @@ def test_campaigns_reach_the_branch_with_their_menu_scope_translated(node, sessi
     assert sync.sync_once(node, hq_http)["error"] == ""
     session.expire_all()
     assert session.exec(select(Order).where(Order.uuid == order.uuid)).one().promo_discount == 6000
+
+
+def test_branch_server_queues_online_refund_offline_and_hq_sees_it(node, session, hq_http):
+    from app import payments
+    from app.models import PaymentIntent, ProviderRefund
+    from app.services import guest, refunds
+
+    class Gateway:
+        name, test_mode, calls = "mock", True, []
+
+        def refund(self, intent, key, amount, reason):
+            self.calls.append(key)
+            if len(self.calls) == 1:
+                raise httpx.ConnectError("Network is unreachable")
+            return payments.Refunded("succeeded", "rf-1")
+
+    gateway = Gateway()
+    payments.set_provider(gateway)
+    try:
+        cashier = node.exec(select(User).where(User.name.startswith("Budi"))).one()
+        manager = node.exec(select(User).where(User.name.startswith("Rina"))).one()
+        branch_id = sync.node_branch_id(node)
+        shift = shifts.open_shift(node, branch_id, cashier, 0)
+        order = orders.create_order(node, cashier, branch_id, OrderType.takeaway)
+        orders.add_item(node, order, node.exec(select(MenuItem).where(MenuItem.name == "Kopi Susu")).one())
+        intent = PaymentIntent(order_id=order.id, provider="mock", reference=f"TS-{order.id}-n1",
+                               amount=orders.balance(node, order))
+        node.add(intent)
+        node.commit()
+        guest.mark_paid(node, intent)
+        orders.refund_order(node, order, shift, manager, "Spilled")
+        [r] = refunds.send_for_order(node, order)  # internet is down
+        assert r.status == "queued"
+        assert refunds.send_queued(node) == 1  # back online
+        assert r.status == "succeeded" and gateway.calls[0] == gateway.calls[1]
+        assert sync.sync_once(node, hq_http)["error"] == ""
+        session.expire_all()
+        at_hq = session.exec(select(ProviderRefund).where(ProviderRefund.uuid == r.uuid)).one()
+        assert at_hq.status == "succeeded" and at_hq.amount == intent.amount
+        assert refunds.send_queued(session) == 0  # HQ never sends a branch server's refunds
+    finally:
+        payments.set_provider(None)

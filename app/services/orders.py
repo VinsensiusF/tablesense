@@ -22,7 +22,7 @@ from ..models import (
     User,
 )
 from ..money import compute_totals
-from . import campaigns
+from . import campaigns, refunds
 from .errors import POSError
 from .inventory import consume_order
 
@@ -294,7 +294,8 @@ def refund_order(session: Session, order: Order, shift: Shift | None, user: User
     shift, so the drawer and card/QRIS totals of today stay honest. The stock the sale took
     is reversed at the cost it was taken at; if the food was made and can't be resold, the
     same quantities are booked as waste, so the cost moves from COGS to waste instead of
-    vanishing. Card and QRIS money goes back through the terminal or provider's dashboard.
+    vanishing. QRIS paid online is queued for an automatic refund through the payment
+    provider (services/refunds.py); card money goes back through the bank's EDC terminal.
     """
     lock(session, order)
     if order.status != OrderStatus.paid:
@@ -324,4 +325,5 @@ def refund_order(session: Session, order: Order, shift: Shift | None, user: User
     order.refund_reason = reason
     session.add(order)
     _audit(session, order, AuditKind.refund, user, order.total, reason)
+    refunds.plan(session, order, user, reason)  # same transaction: an outage can't lose it
     session.commit()
