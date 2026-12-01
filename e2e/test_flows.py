@@ -254,7 +254,10 @@ def test_language_toggle_switches_to_indonesian(page: Page, app_url):
     page.locator(".lang-toggle a", has_text="ID").click()
     expect(page.locator("nav")).to_contain_text("Denah")
     expect(page.locator("html")).to_have_attribute("lang", "id")
+    page.goto(f"{app_url}/shifts")  # back office too
+    expect(page.locator("main")).to_contain_text("Shift kasir")
     page.locator(".lang-toggle a", has_text="EN").click()
+    expect(page.locator("main")).to_contain_text("Cash shift")
     expect(page.locator("nav")).to_contain_text("Floor")
 
 

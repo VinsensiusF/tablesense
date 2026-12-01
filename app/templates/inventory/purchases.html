@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% set tab = 'purchases' %}
-{% block title %}Purchase orders{% endblock %}
+{% block title %}{{ t("Purchase orders") }}{% endblock %}
 {% block content %}
 {% include "inventory/_tabs.html" %}
-<h3>Purchase orders · {{ branch.name }}</h3>
+<h3>{{ t("Purchase orders") }} · {{ branch.name }}</h3>
 {% if suppliers %}
 <form method="post" action="/inventory/purchases" role="group">
   <select name="supplier_id" required>{% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
-  <label class="inline"><input type="checkbox" name="from_low_stock" value="true" {% if low %}checked{% endif %}> Fill with low-stock items</label>
-  <button>New purchase order</button>
+  <label class="inline"><input type="checkbox" name="from_low_stock" value="true" {% if low %}checked{% endif %}> {{ t("Fill with low-stock items") }}</label>
+  <button>{{ t("New purchase order") }}</button>
 </form>
-{% else %}<p><a href="/inventory/suppliers">Add a supplier</a> to create purchase orders.</p>{% endif %}
-{% if low %}<p class="muted">Low now: {% for r in low %}{{ r.ingredient.name }} ({{ qty(r.on_hand) }} {{ r.ingredient.unit }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% else %}<p><a href="/inventory/suppliers">{{ t("Add a supplier") }}</a> {{ t("to create purchase orders") }}.</p>{% endif %}
+{% if low %}<p class="muted">{{ t("Low now") }}: {% for r in low %}{{ r.ingredient.name }} ({{ qty(r.on_hand) }} {{ r.ingredient.unit }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 <table class="striped">
-  <thead><tr><th>#</th><th>Supplier</th><th>Status</th><th>Created</th><th class="num">Total</th></tr></thead>
+  <thead><tr><th>#</th><th>{{ t("Supplier") }}</th><th>{{ t("Status") }}</th><th>{{ t("Created") }}</th><th class="num">{{ t("Total") }}</th></tr></thead>
   {% for po in pos %}
   <tr><td><a href="/inventory/purchases/{{ po.id }}">#{{ po.id }}</a></td><td>{{ supplier_names.get(po.supplier_id) }}</td>
-      <td><mark class="po {{ po.status.value }}">{{ po.status.value }}</mark></td><td>{{ fmt(po.created_at, '%Y-%m-%d') }}</td>
+      <td><mark class="po {{ po.status.value }}">{{ t(po.status.value) }}</mark></td><td>{{ fmt(po.created_at, '%Y-%m-%d') }}</td>
       <td class="num">{{ money(totals[po.id]) }}</td></tr>
-  {% else %}<tr><td colspan="5"><em>No purchase orders yet.</em></td></tr>{% endfor %}
+  {% else %}<tr><td colspan="5"><em>{{ t("No purchase orders yet") }}.</em></td></tr>{% endfor %}
 </table>
 {% endblock %}

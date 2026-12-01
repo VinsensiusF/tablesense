@@ -6,15 +6,15 @@
   <form method="post" action="/login">
     <label>{{ t("Who are you?") }}
       <select name="user_id" required>
-        {% for u in users %}<option value="{{ u.id }}">{{ u.name }} · {{ u.role.value }}</option>{% endfor %}
+        {% for u in users %}<option value="{{ u.id }}">{{ u.name }} · {{ t(u.role.value) }}</option>{% endfor %}
       </select>
     </label>
-    <label>PIN
+    <label>{{ t("PIN") }}
       <input type="password" name="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required autofocus>
     </label>
     <button type="submit">{{ t("Log in") }}</button>
   </form>
   <p class="c"><a href="/clock">{{ t("Clock in / out →") }}</a></p>
-  {% if not users %}<p>No users yet. Run <code>python -m app.seed --owner-pin 1234 --demo</code>.</p>{% endif %}
+  {% if not users %}<p>{{ t("No users yet. Run") }} <code>{{ t("python -m app.seed --owner-pin 1234 --demo") }}</code>.</p>{% endif %}
 </article>
 {% endblock %}

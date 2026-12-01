@@ -1,36 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Staff{% endblock %}
+{% block title %}{{ t("Staff") }}{% endblock %}
 {% block content %}
-<h3>Staff</h3>
+<h3>{{ t("Staff") }}</h3>
 <form method="post" action="/admin/staff" role="group">
-  <input name="name" placeholder="Name" required>
-  <select name="role">{% for r in roles %}<option value="{{ r.value }}">{{ r.value }}</option>{% endfor %}</select>
+  <input name="name" placeholder="{{ t('Name') }}" required>
+  <select name="role">{% for r in roles %}<option value="{{ r.value }}">{{ t(r.value) }}</option>{% endfor %}</select>
   <select name="branch_id">
-    {% if user.role.value == 'owner' %}<option value="">All branches</option>{% endif %}
+    {% if user.role.value == 'owner' %}<option value="">{{ t("All branches") }}</option>{% endif %}
     {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
   </select>
-  <input name="pin" placeholder="PIN (4-8 digits)" inputmode="numeric" required>
-  <input name="hourly_rate" placeholder="Hourly rate" inputmode="decimal">
-  <button>Add</button>
+  <input name="pin" placeholder="{{ t('PIN (4-8 digits)') }}" inputmode="numeric" required>
+  <input name="hourly_rate" placeholder="{{ t('Hourly rate') }}" inputmode="decimal">
+  <button>{{ t("Add") }}</button>
 </form>
 <table>
-  <thead><tr><th>Name</th><th>Role</th><th>Branch</th><th>Hourly rate</th><th></th></tr></thead>
+  <thead><tr><th>{{ t("Name") }}</th><th>{{ t("Role") }}</th><th>{{ t("Branch") }}</th><th>{{ t("Hourly rate") }}</th><th></th></tr></thead>
   {% for u in users %}
   <tr>
-    <td>{{ u.name }}</td><td>{{ u.role.value }}</td><td>{{ branch_names.get(u.branch_id, 'All') }}</td>
+    <td>{{ u.name }}</td><td>{{ t(u.role.value) }}</td><td>{{ branch_names.get(u.branch_id, t('All branches')) }}</td>
     <td><form method="post" action="/admin/staff/{{ u.id }}/rate" role="group" class="compact">
-      <input name="hourly_rate" value="{{ money(u.hourly_rate, False) }}" inputmode="decimal"><button class="small outline">Save</button></form></td>
-    <td>{% if u.id != user.id %}<form method="post" action="/admin/staff/{{ u.id }}/toggle"><button class="small outline">{{ 'Disable' if u.active else 'Enable' }}</button></form>{% endif %}</td>
+      <input name="hourly_rate" value="{{ money(u.hourly_rate, False) }}" inputmode="decimal"><button class="small outline">{{ t("Save") }}</button></form></td>
+    <td>{% if u.id != user.id %}<form method="post" action="/admin/staff/{{ u.id }}/toggle"><button class="small outline">{{ t('Disable') if u.active else t('Enable') }}</button></form>{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
 {% if user.role.value == 'owner' %}
-<h4>Branches</h4>
+<h4>{{ t("Branches") }}</h4>
 <ul>{% for b in branches %}<li>{{ b.name }}{% if b.address %} · {{ b.address }}{% endif %}</li>{% endfor %}</ul>
 <form method="post" action="/admin/branches" role="group">
-  <input name="name" placeholder="Branch name" required>
-  <input name="address" placeholder="Address">
-  <button>Add branch</button>
+  <input name="name" placeholder="{{ t('Branch name') }}" required>
+  <input name="address" placeholder="{{ t('Address') }}">
+  <button>{{ t("Add branch") }}</button>
 </form>
 {% endif %}
 {% endblock %}

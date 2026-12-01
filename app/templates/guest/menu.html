@@ -26,7 +26,7 @@
   {% for c in cart %}
     <tr><td>{{ c.qty }}× {{ c.item.name }}{% if c.mods %}<br><small class="muted">{{ c.mods|map(attribute='name')|join(', ') }}</small>{% endif %}{% if c.note %}<br><small>“{{ c.note }}”</small>{% endif %}</td>
       <td class="num">{{ money((c.item.price + c.mods|sum(attribute='price_delta')) * c.qty, False) }}</td>
-      <td><form method="post" action="/t/{{ token }}/cart/{{ loop.index0 }}/remove" style="margin:0"><button class="small outline secondary" aria-label="Remove">✕</button></form></td></tr>
+      <td><form method="post" action="/t/{{ token }}/cart/{{ loop.index0 }}/remove" style="margin:0"><button class="small outline secondary" aria-label="{{ t('Remove') }}">✕</button></form></td></tr>
   {% endfor %}
   </table>
   <form method="post" action="/t/{{ token }}/order"><button>{{ t("Send order") }} · {{ money(cart_total) }}{% if not settings.tax_inclusive and settings.tax_rate %} + {{ settings.tax_label }}{% endif %}</button></form>
@@ -47,7 +47,7 @@
       <label><input type="checkbox" name="mods" value="{{ m.id }}"> {{ m.name }}{% if m.price_delta %} +{{ money(m.price_delta, False) }}{% endif %}</label>
     {% endfor %}
     <div role="group">
-      <input type="number" name="qty" value="1" min="1" max="20" aria-label="Quantity" style="max-width:5rem">
+      <input type="number" name="qty" value="1" min="1" max="20" aria-label="{{ t('Quantity') }}" style="max-width:5rem">
       <input name="note" placeholder="{{ t('Note (e.g. less spicy)') }}" maxlength="120">
       <button>{{ t("Add") }}</button>
     </div>

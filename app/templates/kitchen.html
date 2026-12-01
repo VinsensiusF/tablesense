@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Kitchen{% endblock %}
+{% block title %}{{ t("Kitchen") }}{% endblock %}
 {% block content %}
 <h3>{{ t("Kitchen") }} · {{ branch.name }}</h3>
 <div hx-get="/kitchen" hx-trigger="every 10s" hx-swap="innerHTML">

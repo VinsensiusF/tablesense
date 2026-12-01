@@ -13,5 +13,8 @@ extend-exclude = ["app/migrations"]
 select = ["E", "F", "W", "B", "I"]
 ignore = ["B008"]  # FastAPI's Depends()/Form() in defaults is the intended pattern
 
+[tool.ruff.lint.per-file-ignores]
+"app/i18n.py" = ["E501"]  # translation tables read best one phrase pair per line, whatever its length
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

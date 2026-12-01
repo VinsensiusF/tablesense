@@ -1,34 +1,34 @@
 {% extends "base.html" %}
 {% set tab = 'report' %}
-{% block title %}Attendance report{% endblock %}
+{% block title %}{{ t("Attendance report") }}{% endblock %}
 {% block content %}
 {% include "attendance/_tabs.html" %}
-<h3>Attendance · {{ branch.name }}</h3>
+<h3>{{ t("Attendance") }} · {{ branch.name }}</h3>
 <form method="get" role="group">
   <input type="date" name="start" value="{{ start }}"><input type="date" name="end" value="{{ end }}">
-  <button class="secondary">Show</button>
-  <a role="button" class="outline" href="/attendance/report.csv?start={{ start }}&end={{ end }}">Export CSV</a>
+  <button class="secondary">{{ t("Show") }}</button>
+  <a role="button" class="outline" href="/attendance/report.csv?start={{ start }}&end={{ end }}">{{ t("Export CSV") }}</a>
 </form>
 <div class="kpis">
-  <article><small>Hours worked</small><strong>{{ hm(totals.worked) }}</strong></article>
-  <article><small>Labor cost</small><strong>{{ money(totals.cost) }}</strong></article>
-  <article><small>Late arrivals</small><strong>{{ totals.late }}</strong></article>
-  <article><small>Absences</small><strong>{{ totals.absent }}</strong></article>
+  <article><small>{{ t("Hours worked") }}</small><strong>{{ hm(totals.worked) }}</strong></article>
+  <article><small>{{ t("Labor cost") }}</small><strong>{{ money(totals.cost) }}</strong></article>
+  <article><small>{{ t("Late arrivals") }}</small><strong>{{ totals.late }}</strong></article>
+  <article><small>{{ t("Absences") }}</small><strong>{{ totals.absent }}</strong></article>
 </div>
 <div class="table-scroll">
 <table class="striped">
-  <thead><tr><th>Staff</th><th class="num">Days</th><th class="num">Worked</th><th class="num">Scheduled</th><th class="num">Breaks</th>
-    <th class="num">Late</th><th class="num">Absent</th><th class="num">Attendance</th><th class="num">Labor cost</th></tr></thead>
+  <thead><tr><th>{{ t("Staff") }}</th><th class="num">{{ t("Days") }}</th><th class="num">{{ t("Worked") }}</th><th class="num">{{ t("Scheduled") }}</th><th class="num">{{ t("Breaks") }}</th>
+    <th class="num">{{ t("Late") }}</th><th class="num">{{ t("Absent") }}</th><th class="num">{{ t("Attendance") }}</th><th class="num">{{ t("Labor cost") }}</th></tr></thead>
   {% for r in rows %}
   <tr>
-    <td><details><summary><strong>{{ r.user.name }}</strong>{% if r.open_issues %} <mark class="reason waste">{{ r.open_issues }} missing clock-out</mark>{% endif %}</summary>
+    <td><details><summary><strong>{{ r.user.name }}</strong>{% if r.open_issues %} <mark class="reason waste">{{ r.open_issues }} {{ t("missing clock-out") }}</mark>{% endif %}</summary>
       <table class="entries">
         {% for x in r.entries %}
         <tr><td>{{ fmt(x.entry.clock_in, '%a %d %b') }}</td>
             <td>{{ fmt(x.entry.clock_in, '%H:%M') }}–{{ fmt(x.entry.clock_out, '%H:%M') if x.entry.clock_out else '…' }}</td>
             <td class="num">{{ hm(x.worked) }}</td>
-            <td>{% if x.entry.edit_reason %}<small class="muted" title="{{ x.entry.edit_reason }}">edited</small>{% endif %}</td>
-            <td><a href="/attendance/entries/{{ x.entry.id }}">Edit</a></td></tr>
+            <td>{% if x.entry.edit_reason %}<small class="muted" title="{{ x.entry.edit_reason }}">{{ t("edited") }}</small>{% endif %}</td>
+            <td><a href="/attendance/entries/{{ x.entry.id }}">{{ t("Edit") }}</a></td></tr>
         {% endfor %}
       </table></details></td>
     <td class="num">{{ r.days_worked }}</td>
@@ -40,16 +40,16 @@
     <td class="num">{{ (r.attendance_rate|round(0)|int ~ '%') if r.attendance_rate is not none else '—' }}</td>
     <td class="num">{{ money(r.labor_cost, False) }}</td>
   </tr>
-  {% else %}<tr><td colspan="9"><em>No attendance in this period.</em></td></tr>{% endfor %}
+  {% else %}<tr><td colspan="9"><em>{{ t("No attendance in this period") }}.</em></td></tr>{% endfor %}
 </table>
 </div>
 <details>
-  <summary>Add a missed shift (someone forgot to clock in)</summary>
+  <summary>{{ t("Add a missed shift (someone forgot to clock in") }})</summary>
   <form method="post" action="/attendance/entries" role="group">
     <select name="user_id">{% for u in staff %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select>
     <input type="datetime-local" name="clock_in" required><input type="datetime-local" name="clock_out" required>
-    <input name="reason" placeholder="Reason" required><button class="secondary">Add</button>
+    <input name="reason" placeholder="{{ t('Reason') }}" required><button class="secondary">{{ t("Add") }}</button>
   </form>
 </details>
-<p class="muted">Late = clocked in more than {{ settings.late_grace_minutes }} min after the rostered start. Labor cost = hours worked × hourly rate (set on the Staff page). Times shown in {{ settings.timezone }}.</p>
+<p class="muted">{{ t("Late = clocked in more than") }} {{ settings.late_grace_minutes }} {{ t("min after the rostered start. Labor cost = hours worked × hourly rate (set on the Staff page). Times shown in") }} {{ settings.timezone }}.</p>
 {% endblock %}

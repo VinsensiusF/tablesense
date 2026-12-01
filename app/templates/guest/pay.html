@@ -1,5 +1,5 @@
 {% extends "guest/_base.html" %}
-{% block title %}Pay{% endblock %}
+{% block title %}{{ t("Pay") }}{% endblock %}
 {% block content %}
 <article class="c">
   <header><strong>{{ t("Pay") }} {{ money(intent.amount) }}</strong></header>

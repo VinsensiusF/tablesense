@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Menu{% endblock %}
+{% block title %}{{ t("Menu") }}{% endblock %}
 {% block content %}
-<h3>Menu</h3>
+<h3>{{ t("Menu") }}</h3>
 <div class="grid">
   <form method="post" action="/admin/categories" role="group">
-    <input name="name" placeholder="New category" required>
+    <input name="name" placeholder="{{ t('New category') }}" required>
     <input name="sort_order" type="number" value="0" style="max-width:6rem">
-    <button>Add category</button>
+    <button>{{ t("Add category") }}</button>
   </form>
   <form method="post" action="/admin/items" role="group">
-    <input name="name" placeholder="Dish name" required>
+    <input name="name" placeholder="{{ t('Dish name') }}" required>
     <select name="category_id" required>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
-    <input name="price" placeholder="Price" inputmode="decimal" required>
-    <button>Add dish</button>
+    <input name="price" placeholder="{{ t('Price') }}" inputmode="decimal" required>
+    <button>{{ t("Add dish") }}</button>
   </form>
 </div>
 {% for c in categories %}
@@ -20,19 +20,19 @@
 <table>
   {% for i in items if i.category_id == c.id %}
   <tr>
-    <td><a href="/inventory/recipes/{{ i.id }}" title="Recipe &amp; food cost">{{ i.name }}</a>{% for m in mods.get(i.id, []) %}<br><small>+ {{ m.name }} {{ money(m.price_delta) }}</small>{% endfor %}</td>
+    <td><a href="/inventory/recipes/{{ i.id }}" title="{{ t('Recipe & food cost') }}">{{ i.name }}</a>{% for m in mods.get(i.id, []) %}<br><small>+ {{ m.name }} {{ money(m.price_delta) }}</small>{% endfor %}</td>
     <td>
       <form method="post" action="/admin/items/{{ i.id }}" role="group">
         <input name="price" value="{{ money(i.price, False) }}" inputmode="decimal">
-        <label class="inline"><input type="checkbox" name="active" value="true" {% if i.active %}checked{% endif %}> On sale</label>
-        <button class="small">Save</button>
+        <label class="inline"><input type="checkbox" name="active" value="true" {% if i.active %}checked{% endif %}> {{ t("On sale") }}</label>
+        <button class="small">{{ t("Save") }}</button>
       </form>
     </td>
     <td>
       <form method="post" action="/admin/items/{{ i.id }}/modifiers" role="group">
-        <input name="name" placeholder="Modifier" required>
-        <input name="price_delta" placeholder="+price" inputmode="decimal" style="max-width:7rem">
-        <button class="small secondary">Add</button>
+        <input name="name" placeholder="{{ t('Modifier') }}" required>
+        <input name="price_delta" placeholder="{{ t('+price') }}" inputmode="decimal" style="max-width:7rem">
+        <button class="small secondary">{{ t("Add") }}</button>
       </form>
     </td>
   </tr>

@@ -50,7 +50,7 @@
         <label>{{ t("Time") }}<input name="at" type="time" value="19:00" required></label>
         <label>{{ t("Table") }}<select name="table_id"><option value="">{{ t("any table") }}</option>{% for tb in tables %}<option value="{{ tb.id }}">{{ tb.name }} ({{ tb.seats }})</option>{% endfor %}</select></label>
       </div>
-      <label>{{ t("Note") }}<input name="note" placeholder="Birthday, high chair, window seat…"></label>
+      <label>{{ t("Note") }}<input name="note" placeholder="{{ t('Birthday, high chair, window seat…') }}"></label>
       <button>{{ t("Add booking") }}</button>
     </form>
   </details>
@@ -58,7 +58,7 @@
 
 <aside>
   <h3>{{ t("Waitlist") }} {% if waiting %}<small class="muted">({{ waiting|length }})</small>{% endif %}</h3>
-  {% if avg_wait is not none %}<p class="muted small-note">Average actual wait today: {{ avg_wait }} {{ t("min") }}</p>{% endif %}
+  {% if avg_wait is not none %}<p class="muted small-note">{{ t("Average actual wait today") }}: {{ avg_wait }} {{ t("min") }}</p>{% endif %}
   {% for r in waiting %}
     <div class="res-row">
       <div>

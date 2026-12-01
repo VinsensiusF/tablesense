@@ -1,27 +1,27 @@
 {% extends "base.html" %}
 {% set tab = 'roster' %}
-{% block title %}Roster{% endblock %}
+{% block title %}{{ t("Roster") }}{% endblock %}
 {% block content %}
 {% include "attendance/_tabs.html" %}
 <div class="floor-head">
-  <h3>Roster · week of {{ monday.strftime('%d %b %Y') }}</h3>
-  <a role="button" class="outline small" href="?week={{ prev_week }}">← Prev</a>
-  <a role="button" class="outline small" href="?week={{ next_week }}">Next →</a>
+  <h3>{{ t("Roster · week of") }} {{ monday.strftime('%d %b %Y') }}</h3>
+  <a role="button" class="outline small" href="?week={{ prev_week }}">← {{ t("Prev") }}</a>
+  <a role="button" class="outline small" href="?week={{ next_week }}">{{ t("Next →") }}</a>
   <form method="post" action="/attendance/roster/copy" class="inline">
-    <input type="hidden" name="week" value="{{ monday }}"><button class="secondary small">Copy last week</button>
+    <input type="hidden" name="week" value="{{ monday }}"><button class="secondary small">{{ t("Copy last week") }}</button>
   </form>
 </div>
 <div class="table-scroll">
 <table class="roster">
-  <thead><tr><th>Staff</th>{% for d in days %}<th>{{ d.strftime('%a %d') }}</th>{% endfor %}<th class="num">Planned</th></tr></thead>
+  <thead><tr><th>{{ t("Staff") }}</th>{% for d in days %}<th>{{ d.strftime('%a %d') }}</th>{% endfor %}<th class="num">{{ t("Planned") }}</th></tr></thead>
   {% for u in staff %}
   <tr>
-    <td><strong>{{ u.name }}</strong><br><small class="muted">{{ u.role.value }}</small></td>
+    <td><strong>{{ u.name }}</strong><br><small class="muted">{{ t(u.role.value) }}</small></td>
     {% for d in days %}
     <td>
       {% for s in grid.get((u.id, d), []) %}
         <form method="post" action="/attendance/roster/{{ s.id }}/delete" class="shift-chip">
-          {{ s.start.strftime('%H:%M') }}–{{ s.end.strftime('%H:%M') }}<button title="Remove">×</button>
+          {{ s.start.strftime('%H:%M') }}–{{ s.end.strftime('%H:%M') }}<button title="{{ t('Remove') }}">×</button>
         </form>
       {% endfor %}
     </td>
@@ -32,14 +32,14 @@
 </table>
 </div>
 <article>
-  <h5>Add a shift</h5>
+  <h5>{{ t("Add a shift") }}</h5>
   <form method="post" action="/attendance/roster" role="group">
     <select name="user_id" required>{% for u in staff %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select>
     <select name="day">{% for d in days %}<option value="{{ d }}">{{ d.strftime('%a %d %b') }}</option>{% endfor %}</select>
     <input type="time" name="start" value="09:00" required>
     <input type="time" name="end" value="17:00" required>
-    <button>Add</button>
+    <button>{{ t("Add") }}</button>
   </form>
-  <small class="muted">An end time earlier than the start (e.g. 18:00–02:00) means the shift runs past midnight.</small>
+  <small class="muted">{{ t("An end time earlier than the start (e.g. 18:00–02:00) means the shift runs past midnight") }}.</small>
 </article>
 {% endblock %}

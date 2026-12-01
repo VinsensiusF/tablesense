@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 {% set tab = 'movements' %}
-{% block title %}Stock history{% endblock %}
+{% block title %}{{ t("Stock history") }}{% endblock %}
 {% block content %}
 {% include "inventory/_tabs.html" %}
-<h3>Stock history · {{ branch.name }}</h3>
+<h3>{{ t("Stock history") }} · {{ branch.name }}</h3>
 <div class="table-scroll">
 <table class="striped">
-  <thead><tr><th>When</th><th>Ingredient</th><th class="num">Change</th><th>Reason</th><th>Ref</th><th>Note</th></tr></thead>
+  <thead><tr><th>{{ t("When") }}</th><th>{{ t("Ingredient") }}</th><th class="num">{{ t("Change") }}</th><th>{{ t("Reason") }}</th><th>{{ t("Ref") }}</th><th>{{ t("Note") }}</th></tr></thead>
   {% for m in rows %}{% set i = ingredients[m.ingredient_id] %}
   <tr>
     <td>{{ fmt(m.created_at, '%Y-%m-%d %H:%M') }}</td>
     <td>{{ i.name }}</td>
     <td class="num {{ 'neg' if m.change < 0 }}">{{ '+' if m.change > 0 }}{{ qty(m.change) }} {{ i.unit }}</td>
     <td><mark class="reason {{ m.reason.value }}">{{ m.reason.value|replace('_', ' ') }}</mark></td>
-    <td>{% if m.order_id %}<a href="/pos/orders/{{ m.order_id }}/receipt">Order #{{ m.order_id }}</a>{% elif m.purchase_order_id %}<a href="/inventory/purchases/{{ m.purchase_order_id }}">PO #{{ m.purchase_order_id }}</a>{% endif %}</td>
+    <td>{% if m.order_id %}<a href="/pos/orders/{{ m.order_id }}/receipt">{{ t("Order #") }}{{ m.order_id }}</a>{% elif m.purchase_order_id %}<a href="/inventory/purchases/{{ m.purchase_order_id }}">{{ t("PO #") }}{{ m.purchase_order_id }}</a>{% endif %}</td>
     <td>{{ m.note }}</td>
   </tr>
-  {% else %}<tr><td colspan="6"><em>No stock movements yet.</em></td></tr>{% endfor %}
+  {% else %}<tr><td colspan="6"><em>{{ t("No stock movements yet") }}.</em></td></tr>{% endfor %}
 </table>
 </div>
 {% endblock %}

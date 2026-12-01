@@ -1,27 +1,27 @@
 {% extends "base.html" %}
 {% set tab = 'now' %}
-{% block title %}Attendance{% endblock %}
+{% block title %}{{ t("Attendance") }}{% endblock %}
 {% block content %}
 {% include "attendance/_tabs.html" %}
-<h3>On duty now · {{ branch.name }}</h3>
+<h3>{{ t("On duty now") }} · {{ branch.name }}</h3>
 <table class="striped">
-  <thead><tr><th>Staff</th><th>Status</th><th>Since</th><th class="num">Worked</th><th></th></tr></thead>
+  <thead><tr><th>{{ t("Staff") }}</th><th>{{ t("Status") }}</th><th>{{ t("Since") }}</th><th class="num">{{ t("Worked") }}</th><th></th></tr></thead>
   {% for x in on_duty %}
   <tr class="{{ 'low' if x.missing_out }}">
     <td>{{ x.user.name }}</td>
-    <td>{% if x.missing_out %}<mark class="reason waste">forgot to clock out?</mark>{% else %}{{ {'in': '🟢 working', 'break': '🟡 on break'}[x.status] }}{% endif %}</td>
+    <td>{% if x.missing_out %}<mark class="reason waste">{{ t("forgot to clock out?") }}</mark>{% else %}{{ {'in': '🟢 working', 'break': '🟡 on break'}[x.status] }}{% endif %}</td>
     <td>{{ fmt(x.entry.clock_in, '%a %H:%M') }}</td>
     <td class="num">{{ hm(x.worked) }}</td>
-    <td><a href="/attendance/entries/{{ x.entry.id }}">Edit</a></td>
+    <td><a href="/attendance/entries/{{ x.entry.id }}">{{ t("Edit") }}</a></td>
   </tr>
-  {% else %}<tr><td colspan="5"><em>Nobody is clocked in.</em></td></tr>{% endfor %}
+  {% else %}<tr><td colspan="5"><em>{{ t("Nobody is clocked in") }}.</em></td></tr>{% endfor %}
 </table>
 
-<h4>Today's roster</h4>
+<h4>{{ t("Today's roster") }}</h4>
 <table>
   {% for s in shifts_today %}
   <tr><td>{{ users[s.user_id].name }}</td><td>{{ s.start.strftime('%H:%M') }}–{{ s.end.strftime('%H:%M') }}</td>
-      <td>{% if s.user_id in on_duty_ids %}🟢 in{% else %}<span class="muted">not clocked in</span>{% endif %}</td></tr>
-  {% else %}<tr><td><em>No shifts scheduled today. <a href="/attendance/roster">Plan the roster</a></em></td></tr>{% endfor %}
+      <td>{% if s.user_id in on_duty_ids %}{{ t("🟢 in") }}{% else %}<span class="muted">{{ t("not clocked in") }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td><em>{{ t("No shifts scheduled today") }}. <a href="/attendance/roster">{{ t("Plan the roster") }}</a></em></td></tr>{% endfor %}
 </table>
 {% endblock %}

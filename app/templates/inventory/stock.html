@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% set tab = 'stock' %}
-{% block title %}Inventory{% endblock %}
+{% block title %}{{ t("Inventory") }}{% endblock %}
 {% block content %}
 {% include "inventory/_tabs.html" %}
-<h3>Stock · {{ branch.name }} <small class="muted">value {{ money(total_value) }}</small></h3>
+<h3>{{ t("Stock") }} · {{ branch.name }} <small class="muted">{{ t("value") }} {{ money(total_value) }}</small></h3>
 {% set low = rows|selectattr('low')|list %}
-{% if low %}<p class="flash error">{{ low|length }} ingredient(s) at or below reorder level. <a href="/inventory/purchases">Create a purchase order</a></p>{% endif %}
+{% if low %}<p class="flash error">{{ low|length }} {{ t("ingredient(s) at or below reorder level") }}. <a href="/inventory/purchases">{{ t("Create a purchase order") }}</a></p>{% endif %}
 <div class="table-scroll">
 <table class="striped">
-  <thead><tr><th>Ingredient</th><th class="num">On hand</th><th class="num">Reorder at / par</th><th class="num">Avg cost / unit</th><th class="num">Value</th><th>Count</th><th>Waste</th></tr></thead>
+  <thead><tr><th>{{ t("Ingredient") }}</th><th class="num">{{ t("On hand") }}</th><th class="num">{{ t("Reorder at / par") }}</th><th class="num">{{ t("Avg cost / unit") }}</th><th class="num">{{ t("Value") }}</th><th>{{ t("Count") }}</th><th>{{ t("Waste") }}</th></tr></thead>
   <tbody>
   {% for r in rows %}{% set i = r.ingredient %}
     <tr class="{{ 'low' if r.low }}{{ ' negative' if r.on_hand < 0 }}">
@@ -17,23 +17,23 @@
       <td class="num">
         <details class="inline-edit"><summary>{{ qty(i.reorder_level) }} / {{ qty(i.par_level) }}</summary>
           <form method="post" action="/inventory/ingredients/{{ i.id }}">
-            <input name="reorder_level" type="number" step="any" min="0" value="{{ qty(i.reorder_level) }}" aria-label="Reorder level">
-            <input name="par_level" type="number" step="any" min="0" value="{{ qty(i.par_level) }}" aria-label="Par level">
-            <select name="supplier_id"><option value="">No supplier</option>{% for s in suppliers %}<option value="{{ s.id }}" {% if s.id == i.supplier_id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
-            <button class="small">Save</button>
+            <input name="reorder_level" type="number" step="any" min="0" value="{{ qty(i.reorder_level) }}" aria-label="{{ t('Reorder level') }}">
+            <input name="par_level" type="number" step="any" min="0" value="{{ qty(i.par_level) }}" aria-label="{{ t('Par level') }}">
+            <select name="supplier_id"><option value="">{{ t("No supplier") }}</option>{% for s in suppliers %}<option value="{{ s.id }}" {% if s.id == i.supplier_id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+            <button class="small">{{ t("Save") }}</button>
           </form>
         </details>
       </td>
       <td class="num">{{ money(i.unit_cost) }}</td>
       <td class="num">{{ money(r.value, False) }}</td>
       <td><form method="post" action="/inventory/ingredients/{{ i.id }}/count" role="group" class="compact">
-        <input name="counted" type="number" step="any" min="0" placeholder="counted" required><button class="small outline">Set</button></form></td>
+        <input name="counted" type="number" step="any" min="0" placeholder="{{ t('counted') }}" required><button class="small outline">{{ t("Set") }}</button></form></td>
       <td><form method="post" action="/inventory/ingredients/{{ i.id }}/waste" role="group" class="compact">
-        <input name="quantity" type="number" step="any" min="0" placeholder="qty" required>
-        <input name="note" placeholder="why"><button class="small outline secondary">Waste</button></form></td>
+        <input name="quantity" type="number" step="any" min="0" placeholder="{{ t('qty') }}" required>
+        <input name="note" placeholder="{{ t('why') }}"><button class="small outline secondary">{{ t("Waste") }}</button></form></td>
     </tr>
   {% else %}
-    <tr><td colspan="7"><em>No ingredients yet. Add your first one below.</em></td></tr>
+    <tr><td colspan="7"><em>{{ t("No ingredients yet. Add your first one below") }}.</em></td></tr>
   {% endfor %}
   </tbody>
 </table>
@@ -41,32 +41,32 @@
 
 <div class="grid">
 <article>
-  <h5>Add ingredient</h5>
+  <h5>{{ t("Add ingredient") }}</h5>
   <form method="post" action="/inventory/ingredients">
     <div class="grid">
-      <input name="name" placeholder="Name, e.g. Chicken thigh" required>
-      <input name="unit" placeholder="Unit (kg, l, pcs)" value="kg" required>
+      <input name="name" placeholder="{{ t('Name, e.g. Chicken thigh') }}" required>
+      <input name="unit" placeholder="{{ t('Unit (kg, l, pcs)') }}" value="kg" required>
     </div>
     <div class="grid">
-      <label>Cost per unit<input name="unit_cost" inputmode="decimal" placeholder="e.g. 38.000"></label>
-      <label>Opening stock<input name="opening_stock" type="number" step="any" min="0" value="0"></label>
+      <label>{{ t("Cost per unit") }}<input name="unit_cost" inputmode="decimal" placeholder="{{ t('e.g. 38.000') }}"></label>
+      <label>{{ t("Opening stock") }}<input name="opening_stock" type="number" step="any" min="0" value="0"></label>
     </div>
     <div class="grid">
-      <label>Reorder at<input name="reorder_level" type="number" step="any" min="0" value="0"></label>
-      <label>Restock up to (par)<input name="par_level" type="number" step="any" min="0" value="0"></label>
+      <label>{{ t("Reorder at") }}<input name="reorder_level" type="number" step="any" min="0" value="0"></label>
+      <label>{{ t("Restock up to (par") }})<input name="par_level" type="number" step="any" min="0" value="0"></label>
     </div>
-    <select name="supplier_id"><option value="">Supplier (optional)</option>{% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
-    <button>Add ingredient</button>
+    <select name="supplier_id"><option value="">{{ t("Supplier (optional") }})</option>{% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+    <button>{{ t("Add ingredient") }}</button>
   </form>
 </article>
 {% if branches|length > 1 %}
 <article>
-  <h5>Transfer to another branch</h5>
+  <h5>{{ t("Transfer to another branch") }}</h5>
   <form method="post" action="/inventory/transfer">
     <select name="ingredient_id" required>{% for r in rows %}<option value="{{ r.ingredient.id }}">{{ r.ingredient.name }} ({{ r.ingredient.unit }})</option>{% endfor %}</select>
     <select name="to_branch_id" required>{% for b in branches if b.id != branch.id %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
-    <input name="quantity" type="number" step="any" min="0" placeholder="Quantity" required>
-    <button class="secondary">Transfer</button>
+    <input name="quantity" type="number" step="any" min="0" placeholder="{{ t('Quantity') }}" required>
+    <button class="secondary">{{ t("Transfer") }}</button>
   </form>
 </article>
 {% endif %}
