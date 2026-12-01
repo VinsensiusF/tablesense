@@ -70,6 +70,8 @@ ID = {
     "waited": "menunggu", "min": "mnt", "any table": "meja mana saja", "Upcoming": "Akan datang",
     "Done": "Selesai", "seated": "duduk", "no-show": "tidak datang", "cancelled": "batal", "notified": "dikabari",
     "booked": "dipesan",
+    # order and kitchen statuses
+    "open": "terbuka", "paid": "lunas", "void": "dibatalkan", "sent": "dimasak",
     # WhatsApp messages
     "wa_confirm": "Halo {name}, reservasi Anda di {place} untuk {party} orang pada {when} sudah kami catat. Sampai jumpa!",
     "wa_ready": "Halo {name}, meja Anda di {place} sudah siap. Silakan menuju ke host kami. Terima kasih sudah menunggu!",

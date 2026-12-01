@@ -18,6 +18,23 @@ def back(path: str) -> RedirectResponse:
     return RedirectResponse(path, status_code=303)
 
 
+def price_of(text: str) -> int:
+    value = to_minor(text)
+    if value < 0:
+        raise MoneyError("Price can't be negative")
+    return value
+
+
+def _can_manage(user: User, target: User) -> bool:
+    """Owners manage everyone. A manager tied to a branch manages only that branch's staff,
+    never owners, and never their own account (no raising your own rate)."""
+    if user.role == Role.owner:
+        return True
+    if target.role == Role.owner or target.id == user.id:
+        return False
+    return user.branch_id is None or target.branch_id == user.branch_id
+
+
 @router.get("/menu")
 def menu(request: Request, user: User = Depends(managers), session: Session = Depends(get_session)):
     categories = session.exec(select(Category).order_by(Category.sort_order, Category.name)).all()
@@ -44,7 +61,9 @@ def add_item(request: Request, name: str = Form(...), category_id: int = Form(..
     try:
         if not session.get(Category, category_id):
             raise MoneyError("Pick a category")
-        session.add(MenuItem(name=name.strip(), category_id=category_id, price=to_minor(price)))
+        if not name.strip():
+            raise MoneyError("Give the dish a name")
+        session.add(MenuItem(name=name.strip(), category_id=category_id, price=price_of(price)))
         session.commit()
     except MoneyError as exc:
         flash(request, str(exc), "error")
@@ -58,7 +77,7 @@ def update_item(request: Request, item_id: int, price: str = Form(...), active: 
     if not item:
         raise HTTPException(status_code=404)
     try:
-        item.price = to_minor(price)
+        item.price = price_of(price)
         item.active = active
         session.add(item)
         session.commit()
@@ -109,11 +128,12 @@ def table_qr(request: Request, user: User = Depends(managers), branch: Branch = 
 
 
 @router.post("/tables/{table_id}/new-qr")
-def new_qr(request: Request, table_id: int, user: User = Depends(managers), session: Session = Depends(get_session)):
+def new_qr(request: Request, table_id: int, user: User = Depends(managers), branch: Branch = Depends(active_branch),
+           session: Session = Depends(get_session)):
     from ..models import new_qr_token
 
     t = session.get(DiningTable, table_id)
-    if not t:
+    if not t or t.branch_id != branch.id:
         raise HTTPException(status_code=404)
     t.qr_token = new_qr_token()
     session.add(t)
@@ -126,7 +146,7 @@ def new_qr(request: Request, table_id: int, user: User = Depends(managers), sess
 def add_table(request: Request, name: str = Form(...), seats: int = Form(4), user: User = Depends(managers),
               branch: Branch = Depends(active_branch), session: Session = Depends(get_session)):
     if name.strip():
-        session.add(DiningTable(branch_id=branch.id, name=name.strip(), seats=seats))
+        session.add(DiningTable(branch_id=branch.id, name=name.strip(), seats=max(1, min(seats, 100))))
         session.commit()
     return back("/admin/tables")
 
@@ -147,11 +167,19 @@ def add_staff(request: Request, name: str = Form(...), role: Role = Form(...), p
               session: Session = Depends(get_session)):
     if role == Role.owner and user.role != Role.owner:
         raise HTTPException(status_code=403, detail="Only the owner can add owners")
+    if user.role != Role.owner and user.branch_id is not None:
+        branch_id = user.branch_id  # a branch manager hires for their own branch only
+    if branch_id is not None and not session.get(Branch, branch_id):
+        flash(request, "Branch not found", "error")
+        return back("/admin/staff")
+    if not name.strip():
+        flash(request, "A name is required", "error")
+        return back("/admin/staff")
     if not (pin.isdigit() and 4 <= len(pin) <= 8):
         flash(request, "PIN must be 4 to 8 digits", "error")
         return back("/admin/staff")
     try:
-        rate = to_minor(hourly_rate) if hourly_rate.strip() else 0
+        rate = price_of(hourly_rate) if hourly_rate.strip() else 0
     except MoneyError as exc:
         flash(request, str(exc), "error")
         return back("/admin/staff")
@@ -165,10 +193,10 @@ def add_staff(request: Request, name: str = Form(...), role: Role = Form(...), p
 def set_rate(request: Request, user_id: int, hourly_rate: str = Form(...), user: User = Depends(managers),
              session: Session = Depends(get_session)):
     target = session.get(User, user_id)
-    if not target or (target.role == Role.owner and user.role != Role.owner):
+    if not target or not _can_manage(user, target):
         raise HTTPException(status_code=403)
     try:
-        target.hourly_rate = to_minor(hourly_rate or "0")
+        target.hourly_rate = price_of(hourly_rate or "0")
         session.add(target)
         session.commit()
     except MoneyError as exc:
@@ -180,7 +208,7 @@ def set_rate(request: Request, user_id: int, hourly_rate: str = Form(...), user:
 def toggle_staff(request: Request, user_id: int, user: User = Depends(managers),
                  session: Session = Depends(get_session)):
     target = session.get(User, user_id)
-    if not target or target.id == user.id or (target.role == Role.owner and user.role != Role.owner):
+    if not target or target.id == user.id or not _can_manage(user, target):
         raise HTTPException(status_code=403)
     target.active = not target.active
     session.add(target)
@@ -191,6 +219,9 @@ def toggle_staff(request: Request, user_id: int, user: User = Depends(managers),
 @router.post("/branches")
 def add_branch(request: Request, name: str = Form(...), address: str = Form(""),
                user: User = Depends(require_roles(Role.owner)), session: Session = Depends(get_session)):
+    if not name.strip():
+        flash(request, "A branch name is required", "error")
+        return back("/admin/staff")
     session.add(Branch(name=name.strip(), address=address.strip()))
     session.commit()
     return back("/admin/staff")

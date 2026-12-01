@@ -28,15 +28,20 @@ def place(session: Session, table: DiningTable, cart: list[dict]) -> Order:
         raise POSError("Your order is empty")
     if sum(int(c.get("qty", 1)) for c in cart) > MAX_ITEMS:
         raise POSError(f"Please order at most {MAX_ITEMS} items at a time, or ask our staff")
-    order = svc.create_order(session, None, table.branch_id, OrderType.dine_in, table.id, source="qr")
+    # Check the whole cart before touching the bill, so a dish sold out mid-order can't
+    # leave half the order in the kitchen (and a retry would then send that half twice).
+    wanted = []
     for c in cart:
         item = session.get(MenuItem, int(c["item"]))
         if not item or not item.active:
-            raise POSError("Something in your order is no longer available")
+            raise POSError(f"{item.name if item else 'Something in your order'} is no longer available. "
+                           "Please remove it from your order.")
         mods = [int(m) for m in c.get("mods", [])
                 if (mod := session.get(Modifier, int(m))) and mod.menu_item_id == item.id]
-        svc.add_item(session, order, item, mods, qty=max(1, min(int(c.get("qty", 1)), 20)),
-                     note=str(c.get("note", ""))[:120])
+        wanted.append((item, mods, max(1, min(int(c.get("qty", 1)), 20)), str(c.get("note", ""))[:120]))
+    order = svc.create_order(session, None, table.branch_id, OrderType.dine_in, table.id, source="qr")
+    for item, mods, qty, note in wanted:
+        svc.add_item(session, order, item, mods, qty=qty, note=note)
     order.source = "qr"
     session.add(order)
     session.commit()
@@ -84,6 +89,7 @@ def start_payment(session: Session, order: Order) -> PaymentIntent:
 
 def mark_paid(session: Session, intent: PaymentIntent) -> PaymentIntent:
     """Record the payment once, however many times the webhook or the poll reports it."""
+    session.refresh(intent, with_for_update=True)  # webhook and poll can arrive together
     if intent.status == "paid":
         return intent
     intent.status = "paid"

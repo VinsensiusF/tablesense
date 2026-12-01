@@ -6,7 +6,7 @@ from ..db import get_session
 from ..deps import current_user
 from ..models import Branch, Role, User
 from ..security import pin_error
-from ..web import flash, templates
+from ..web import back_to, flash, templates
 
 router = APIRouter()
 
@@ -43,4 +43,4 @@ def switch_branch(
     branch = session.get(Branch, branch_id)
     if user.branch_id is None and branch and branch.active:
         request.session["branch_id"] = branch.id
-    return RedirectResponse(request.headers.get("referer") or "/pos", status_code=303)
+    return RedirectResponse(back_to(request, "/pos"), status_code=303)

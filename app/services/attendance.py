@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlmodel import Session, select
 
 from ..config import settings
-from ..models import BreakEntry, ScheduledShift, TimeEntry, User
+from ..models import BreakEntry, Role, ScheduledShift, TimeEntry, User
 from ..timeutil import as_utc, day_bounds_utc, local, local_to_utc, minutes, today
 from .errors import POSError
 
@@ -103,8 +103,24 @@ def correct_entry(session: Session, entry: TimeEntry, clock_in: datetime, clock_
     """Manager fix for a forgotten or wrong punch. Keeps who and why."""
     if not reason.strip():
         raise POSError("A reason is required to edit attendance")
+    if editor.role != Role.owner and entry.user_id == editor.id:
+        # Hours drive pay and tip shares: nobody but the owner signs off their own.
+        raise POSError("You can't correct your own hours. Ask the owner or another manager.")
+    clock_in, clock_out = as_utc(clock_in), as_utc(clock_out) if clock_out else None
     if clock_out and clock_out <= clock_in:
         raise POSError("Clock-out must be after clock-in")
+    now = utcnow()
+    if clock_in > now + timedelta(minutes=5) or (clock_out and clock_out > now + timedelta(minutes=5)):
+        raise POSError("Attendance can't be recorded in the future")
+    if clock_out is None and open_entry(session, entry.user_id) not in (None, entry):
+        raise POSError("This person already has an open clock-in")
+    end = clock_out or now
+    for other in session.exec(select(TimeEntry).where(TimeEntry.user_id == entry.user_id, TimeEntry.id != entry.id)):
+        o_end = as_utc(other.clock_out) if other.clock_out else now
+        if as_utc(other.clock_in) < end and clock_in < o_end:
+            raise POSError(f"Overlaps another shift ({local(other.clock_in):%d %b %H:%M} – "
+                           f"{local(other.clock_out).strftime('%H:%M') if other.clock_out else 'now'}); "
+                           "hours would be counted twice")
     entry.clock_in, entry.clock_out = clock_in, clock_out
     entry.edited_by, entry.edit_reason = editor.id, reason.strip()
     session.add(entry)

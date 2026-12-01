@@ -16,7 +16,7 @@ from ..services import attendance as att
 from ..services import gratuity
 from ..services.errors import POSError
 from ..timeutil import fmt, hm, local, local_to_utc, today, week_start
-from ..web import flash, templates
+from ..web import back_to, flash, templates
 
 router = APIRouter()
 managers = require_roles(*MANAGERS)
@@ -241,7 +241,7 @@ def add_entry(request: Request, user_id: int = Form(...), clock_in: str = Form(.
     except (POSError, ValueError) as exc:
         session.rollback()
         flash(request, str(exc), "error")
-    return back(request.headers.get("referer") or "/attendance/report")
+    return back(back_to(request, "/attendance/report"))
 
 
 @router.get("/attendance/entries/{entry_id}")
