@@ -102,7 +102,8 @@ def pnl_csv(period: str | None = None, start: str | None = None, end: str | None
         ("Food cost %", pct(s.food_cost_pct)), ("Labor cost %", pct(s.labor_cost_pct)),
         ("Prime cost %", pct(s.prime_cost_pct)), ("Operating margin %", pct(s.operating_margin)),
         ("Discounts", m(s.discounts)), ("Service charge collected", m(s.service_charge)), ("Tax collected", m(s.tax)),
-        ("Voided orders", s.voids), ("", ""), ("Date", "Net sales"),
+        ("Voided orders", s.voids), ("Refunded bills", s.refunds), ("Refunded value", m(s.refund_value)),
+        ("", ""), ("Date", "Net sales"),
         *[(str(d), m(v)) for d, v in s.by_day.items()],
     ]:
         w.writerow([label, value])

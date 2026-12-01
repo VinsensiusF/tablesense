@@ -42,6 +42,8 @@ class Summary:
     tax: int = 0
     voids: int = 0
     void_value: int = 0
+    refunds: int = 0  # bills refunded in the period (they also drop out of net sales)
+    refund_value: int = 0
     cogs: int = 0
     waste_cost: int = 0
     labor_cost: int = 0
@@ -133,6 +135,12 @@ def summarize(session: Session, branch_ids: list[int], start: date, end: date, t
     )).all()
     s.voids = len(voided)
     s.void_value = sum(o.subtotal + o.discount + o.promo_discount for o in voided)
+
+    refunded = session.exec(select(Order).where(
+        Order.branch_id.in_(branch_ids), Order.status == OrderStatus.refunded, Order.refunded_at >= lo,
+        Order.refunded_at < hi,
+    )).all()
+    s.refunds, s.refund_value = len(refunded), sum(o.total for o in refunded)
 
     if order_ids:
         s.by_method = defaultdict(int)

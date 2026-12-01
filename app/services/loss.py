@@ -30,6 +30,8 @@ class StaffRisk:
     discount_value: int = 0
     removals: int = 0
     removal_value: int = 0
+    refunds: int = 0  # on bills they rang
+    refund_value: int = 0
     shifts: int = 0
     short_shifts: int = 0
     cash_variance: int = 0  # sum of counted - expected (negative = short)
@@ -55,6 +57,10 @@ class StaffRisk:
     def removal_rate(self):
         return self.rate(self.removal_value)
 
+    @property
+    def refund_rate(self):
+        return self.rate(self.refund_value)
+
 
 def staff_risk(session: Session, branch_ids: list[int], start: date, end: date) -> dict:
     lo, hi = day_bounds_utc(start, end)
@@ -76,7 +82,7 @@ def staff_risk(session: Session, branch_ids: list[int], start: date, end: date) 
         r = row(o.user_id)
         if r is None:
             continue
-        if o.status == OrderStatus.paid:
+        if o.status in (OrderStatus.paid, OrderStatus.refunded):  # rung up and paid, whatever happened after
             r.orders += 1
             r.sales += o.subtotal
             # Manual discounts and promo codes a staff member typed in; automatic campaigns
@@ -90,10 +96,13 @@ def staff_risk(session: Session, branch_ids: list[int], start: date, end: date) 
             r.void_value += o.subtotal
 
     for e in session.exec(select(AuditEvent).where(AuditEvent.branch_id.in_(branch_ids),
-                                                   AuditEvent.kind == AuditKind.removed_after_send,
+                                                   AuditEvent.kind.in_([AuditKind.removed_after_send, AuditKind.refund]),
                                                    AuditEvent.created_at >= lo, AuditEvent.created_at < hi)):
         r = row(e.staff_id)
-        if r:
+        if r and e.kind == AuditKind.refund:
+            r.refunds += 1
+            r.refund_value += e.amount
+        elif r:
             r.removals += 1
             r.removal_value += e.amount
 
@@ -109,23 +118,25 @@ def staff_risk(session: Session, branch_ids: list[int], start: date, end: date) 
         if diff < -tolerance:
             r.short_shifts += 1
 
-    staff = [r for r in rows.values() if r.orders or r.voids or r.shifts or r.removals]
+    staff = [r for r in rows.values() if r.orders or r.voids or r.shifts or r.removals or r.refunds]
     team_base = sum(r.base for r in staff)
     team = {
         "void_rate": sum(r.void_value for r in staff) / team_base * 100 if team_base else 0.0,
         "discount_rate": sum(r.discount_value for r in staff) / team_base * 100 if team_base else 0.0,
         "removal_rate": sum(r.removal_value for r in staff) / team_base * 100 if team_base else 0.0,
+        "refund_rate": sum(r.refund_value for r in staff) / team_base * 100 if team_base else 0.0,
     }
     for r in staff:
         for label, count, rate, key in (("Voids", r.voids, r.void_rate, "void_rate"),
                                         ("Discounts", r.discounts, r.discount_rate, "discount_rate"),
-                                        ("Items removed after sending", r.removals, r.removal_rate, "removal_rate")):
+                                        ("Items removed after sending", r.removals, r.removal_rate, "removal_rate"),
+                                        ("Refunds", r.refunds, r.refund_rate, "refund_rate")):
             if count >= MIN_EVENTS and rate >= RATE_MULTIPLE * team[key] and rate > 0:
                 multiple = rate / team[key] if team[key] else None
                 r.flags.append(f"{label}: {rate:.1f}% of sales" + (f", {multiple:.1f}× the team" if multiple else ""))
         if r.short_shifts >= 2:
             r.flags.append(f"Cash short beyond tolerance on {r.short_shifts} of {r.shifts} shifts")
-    staff.sort(key=lambda r: (-len(r.flags), -(r.void_value + r.removal_value + r.discount_value)))
+    staff.sort(key=lambda r: (-len(r.flags), -(r.void_value + r.removal_value + r.discount_value + r.refund_value)))
 
     events = session.exec(select(AuditEvent).where(AuditEvent.branch_id.in_(branch_ids),
                                                    AuditEvent.created_at >= lo, AuditEvent.created_at < hi)

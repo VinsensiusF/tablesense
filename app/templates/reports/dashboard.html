@@ -56,7 +56,7 @@
       {% endfor %}
       <tr class="total"><td>Operating profit</td><td class="num {{ 'neg' if s.operating_profit < 0 }}">{{ money(s.operating_profit) }}</td><td class="num muted">{{ pct(s.operating_margin) }}</td></tr>
     </table>
-    <p class="muted small-note">Also collected: tax {{ money(s.tax) }} · service {{ money(s.service_charge) }} · discounts given {{ money(s.discounts) }} · {{ s.voids }} voided order(s) worth {{ money(s.void_value) }}.
+    <p class="muted small-note">Also collected: tax {{ money(s.tax) }} · service {{ money(s.service_charge) }} · discounts given {{ money(s.discounts) }} · {{ s.voids }} voided order(s) worth {{ money(s.void_value) }}{% if s.refunds %} · {{ s.refunds }} refunded bill(s), {{ money(s.refund_value) }} given back{% endif %}.
       {% if not s.expenses %}<a href="/reports/expenses">Add rent, utilities…</a> to complete the P&amp;L.{% endif %}</p>
   </article>
   <article>

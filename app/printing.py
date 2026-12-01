@@ -95,15 +95,21 @@ def receipt(order, branch, lines, payments, table=None, cashier: str = "") -> by
     t.bold().pair("TOTAL", format_money(order.total)).bold(False)
     change = 0
     for p in payments:
-        shown = p.tendered if p.method.value == "cash" and p.tendered else p.amount
-        t.pair(p.method.value.upper(), format_money(shown, False))
-        if p.tip:
+        shown = p.tendered if p.method.value == "cash" and p.tendered and p.amount > 0 else p.amount
+        t.pair(p.method.value.upper() + (" REFUND" if p.amount < 0 else ""), format_money(shown, False))
+        if p.tip > 0:
             t.pair("Tip, thank you!", format_money(p.tip, False))
         change += p.change
     if change:
         t.pair("Change", format_money(change, False))
     t.rule().align("center")
-    t.text("*** VOID ***" if order.status.value == "void" else settings.receipt_footer)
+    if order.status.value == "void":
+        t.text("*** VOID ***")
+    elif order.status.value == "refunded":
+        t.text("*** REFUNDED ***")
+        t.text(fmt(order.refunded_at, "%Y-%m-%d %H:%M") + (f"  {order.refund_reason}" if order.refund_reason else ""))
+    else:
+        t.text(settings.receipt_footer)
     return t.cut()
 
 

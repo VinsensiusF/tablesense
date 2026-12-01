@@ -27,13 +27,24 @@
     {% if order.service_charge %}<tr><td>Service</td><td class="r">{{ money(order.service_charge, False) }}</td></tr>{% endif %}
     <tr><td>{{ settings.tax_label }}{% if settings.tax_inclusive %} (incl.){% endif %}</td><td class="r">{{ money(order.tax, False) }}</td></tr>
     <tr class="b"><td>TOTAL</td><td class="r">{{ money(order.total) }}</td></tr>
-    {% for p in payments %}<tr><td>{{ p.method.value|upper }}</td><td class="r">{{ money(p.tendered if p.method.value == 'cash' else p.amount, False) }}</td></tr>{% endfor %}
-    {% for p in payments if p.tip %}<tr><td>Tip, thank you!</td><td class="r">{{ money(p.tip, False) }}</td></tr>{% endfor %}
+    {% for p in payments %}<tr><td>{{ p.method.value|upper }}{% if p.amount < 0 %} {{ t("refund") }}{% endif %}</td><td class="r">{{ money(p.tendered if p.method.value == 'cash' and p.amount > 0 else p.amount, False) }}</td></tr>{% endfor %}
+    {% for p in payments if p.tip > 0 %}<tr><td>Tip, thank you!</td><td class="r">{{ money(p.tip, False) }}</td></tr>{% endfor %}
     {% if change %}<tr><td>Change</td><td class="r">{{ money(change, False) }}</td></tr>{% endif %}
   </table>
   <hr>
-  <p class="c">{% if order.status.value == 'void' %}*** VOID ***{% else %}{{ settings.receipt_footer }}{% endif %}</p>
+  <p class="c">{% if order.status.value == 'void' %}*** VOID ***{% elif order.status.value == 'refunded' %}*** {{ t("REFUNDED") }} ***<br>{{ fmt(order.refunded_at, '%Y-%m-%d %H:%M') }} · {{ order.refund_reason }}{% else %}{{ settings.receipt_footer }}{% endif %}</p>
 </div>
+{% if order.status.value == 'paid' and user.role.value in ('owner', 'manager') %}
+<details class="noprint refund">
+  <summary>{{ t("Refund this bill") }}</summary>
+  <form method="post" action="/pos/orders/{{ order.id }}/refund">
+    <p>{{ t("Gives back") }} {{ money(order.total) }}. {{ t("Each payment is reversed in today's shift with the same method.") }}</p>
+    <label>{{ t("Reason") }}<input name="reason" required placeholder="{{ t('e.g. cold food, wrong order') }}"></label>
+    <label><input type="checkbox" name="food_wasted" checked> {{ t("The food was made and can't be resold (book it as waste)") }}</label>
+    <button>{{ t("Refund") }} {{ money(order.total) }}</button>
+  </form>
+</details>
+{% endif %}
 <p class="noprint c">{% if settings.receipt_printer %}<form method="post" action="/pos/orders/{{ order.id }}/print" style="display:inline"><button>Print receipt</button></form>
   <button onclick="window.print()">Browser print</button>{% else %}<button onclick="window.print()">Print</button>{% endif %} <a href="/pos">Back to floor</a></p>
 </body>
