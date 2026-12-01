@@ -1,10 +1,10 @@
 {% macro column_chart(c, title) %}
 <figure class="chart" role="img" aria-label="{{ title }}">
-  {% if c.empty %}<p class="muted chart-empty">No sales in this period.</p>{% else %}
+  {% if c.empty %}<p class="muted chart-empty">{{ t("No sales in this period") }}.</p>{% else %}
   <svg viewBox="0 0 {{ c.w }} {{ c.h }}" class="chart-svg">
-    {% for t in c.ticks %}
-      <line x1="{{ c.x0 }}" x2="{{ c.x1 }}" y1="{{ t.y }}" y2="{{ t.y }}" class="grid"/>
-      <text x="{{ c.x0 - 8 }}" y="{{ t.y + 4 }}" class="tick" text-anchor="end">{{ t.label }}</text>
+    {% for tk in c.ticks %}
+      <line x1="{{ c.x0 }}" x2="{{ c.x1 }}" y1="{{ tk.y }}" y2="{{ tk.y }}" class="grid"/>
+      <text x="{{ c.x0 - 8 }}" y="{{ tk.y + 4 }}" class="tick" text-anchor="end">{{ tk.label }}</text>
     {% endfor %}
     {% for b in c.bars %}
       <g class="bar">
@@ -27,7 +27,7 @@
     <span class="delta {{ 'flat' if d|abs < 0.05 else ('good' if good else 'bad') }}">
       {{ '▲' if d > 0 else ('▼' if d < 0 else '■') }} {{ d|abs|round(1) }}{{ ' pts' if points else '%' }}
     </span>
-  {% else %}<span class="delta flat">no prior data</span>{% endif %}
+  {% else %}<span class="delta flat">{{ t("no prior data") }}</span>{% endif %}
 {% endmacro %}
 
 {% macro pct(v) %}{{ (v|round(1) ~ '%') if v is not none else '—' }}{% endmacro %}
@@ -36,19 +36,19 @@
 <form method="get" action="{{ action }}" class="filters">
   <div class="chips">
     {% for key, label in periods.items() %}
-      <button name="period" value="{{ key }}" class="chip {{ 'on' if key == period }}">{{ label }}</button>
+      <button name="period" value="{{ key }}" class="chip {{ 'on' if key == period }}">{{ t(label) }}</button>
     {% endfor %}
   </div>
   {% if branches_all and branches_all|length > 1 and not user.branch_id %}
-  <select name="branch" onchange="this.form.submit()" aria-label="Branch">
-    <option value="all" {{ 'selected' if branch_key == 'all' }}>All branches</option>
+  <select name="branch" onchange="this.form.submit()" aria-label="{{ t('Branch') }}">
+    <option value="all" {{ 'selected' if branch_key == 'all' }}>{{ t("All branches") }}</option>
     {% for b in branches_all %}<option value="{{ b.id }}" {{ 'selected' if branch_key == b.id|string }}>{{ b.name }}</option>{% endfor %}
   </select>
   {% elif branch_key %}<input type="hidden" name="branch" value="{{ branch_key }}">{% endif %}
   <details class="custom-range" {{ 'open' if period == 'custom' }}>
-    <summary>Custom</summary>
+    <summary>{{ t("Custom") }}</summary>
     <input type="date" name="start"> <input type="date" name="end">
-    <button name="period" value="custom" class="small">Apply</button>
+    <button name="period" value="custom" class="small">{{ t("Apply") }}</button>
   </details>
   {{ extra|safe }}
 </form>

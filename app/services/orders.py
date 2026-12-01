@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
 from ..config import settings
@@ -9,6 +10,7 @@ from ..models import (
     KitchenStatus,
     MenuItem,
     Modifier,
+    MovementReason,
     Order,
     OrderItem,
     OrderStatus,
@@ -16,6 +18,7 @@ from ..models import (
     Payment,
     PaymentMethod,
     Shift,
+    StockMovement,
     User,
 )
 from ..money import compute_totals
@@ -91,7 +94,15 @@ def create_order(
         source=source,
     )
     session.add(order)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Another till (or a guest's QR order) opened this table a moment ago: join that bill.
+        session.rollback()
+        existing = open_table_order(session, table_id) if table_id is not None else None
+        if existing is None:
+            raise
+        return existing
     session.refresh(order)
     return order
 
@@ -272,4 +283,45 @@ def void_order(session: Session, order: Order, reason: str, user: User | None = 
     order.void_reason = reason.strip()
     order.closed_at = datetime.now(timezone.utc)
     session.add(order)
+    session.commit()
+
+
+def refund_order(session: Session, order: Order, shift: Shift | None, user: User, reason: str,
+                 food_wasted: bool = True) -> None:
+    """Give a paid bill's money back (manager decision, reason required).
+
+    Every payment is reversed with a negative payment of the same method in the current
+    shift, so the drawer and card/QRIS totals of today stay honest. The stock the sale took
+    is reversed at the cost it was taken at; if the food was made and can't be resold, the
+    same quantities are booked as waste, so the cost moves from COGS to waste instead of
+    vanishing. Card and QRIS money goes back through the terminal or provider's dashboard.
+    """
+    lock(session, order)
+    if order.status != OrderStatus.paid:
+        raise POSError(f"Only paid bills can be refunded (order #{order.id} is {order.status.value})")
+    reason = reason.strip()
+    if not reason:
+        raise POSError("A reason is required to refund a bill")
+    if shift is None or shift.closed_at is not None or shift.branch_id != order.branch_id:
+        raise POSError("Open a cash shift before refunding: the money leaves today's drawer")
+    for p in session.exec(select(Payment).where(Payment.order_id == order.id, Payment.amount >= 0)).all():
+        if p.amount or p.tip:
+            session.add(Payment(order_id=order.id, shift_id=shift.id, user_id=user.id, method=p.method,
+                                amount=-p.amount, tip=-p.tip, tendered=0, change=0))
+    note = f"refund of order #{order.id}"
+    for m in session.exec(select(StockMovement).where(StockMovement.order_id == order.id,
+                                                      StockMovement.reason == MovementReason.sale)).all():
+        session.add(StockMovement(branch_id=m.branch_id, ingredient_id=m.ingredient_id, change=-m.change,
+                                  reason=MovementReason.sale, unit_cost=m.unit_cost, order_id=order.id,
+                                  user_id=user.id, note=note))
+        if food_wasted:
+            session.add(StockMovement(branch_id=m.branch_id, ingredient_id=m.ingredient_id, change=m.change,
+                                      reason=MovementReason.waste, unit_cost=m.unit_cost, order_id=order.id,
+                                      user_id=user.id, note=note + " (food made, not resold)"))
+    order.status = OrderStatus.refunded
+    order.refunded_at = datetime.now(timezone.utc)
+    order.refunded_by = user.id
+    order.refund_reason = reason
+    session.add(order)
+    _audit(session, order, AuditKind.refund, user, order.total, reason)
     session.commit()

@@ -3,5 +3,5 @@
 {% elif intent.status == 'pending' %}
   <p class="muted" aria-live="polite">{{ t("Waiting for your payment…") }}</p>
 {% else %}
-  <p class="flash error">This QR has {{ intent.status }}. <a href="/t/{{ token }}">{{ t("Try again") }}</a> {{ t("or pay at the cashier.") }}</p>
+  <p class="flash error">{{ t("This QR has") }} {{ intent.status }}. <a href="/t/{{ token }}">{{ t("Try again") }}</a> {{ t("or pay at the cashier.") }}</p>
 {% endif %}

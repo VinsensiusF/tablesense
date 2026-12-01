@@ -2,81 +2,81 @@
 {% block title %}{{ t("Campaigns") }}{% endblock %}
 {% block content %}
 <h3>{{ t("Campaigns") }}</h3>
-<p class="muted">Promotions run themselves: the POS and the guest QR menu apply every matching campaign while a bill is open, and the bill keeps what it got once it's paid. Codes are typed in on the order screen. Non-stacking campaigns don't combine: the guest gets the best one.</p>
+<p class="muted">{{ t("Promotions run themselves: the POS and the guest QR menu apply every matching campaign while a bill is open, and the bill keeps what it got once it's paid. Codes are typed in on the order screen. Non-stacking campaigns don't combine: the guest gets the best one") }}.</p>
 
 <table>
-  <thead><tr><th>Campaign</th><th>Rules</th><th class="num">Bills</th><th></th></tr></thead>
+  <thead><tr><th>{{ t("Campaign") }}</th><th>{{ t("Rules") }}</th><th class="num">{{ t("Bills") }}</th><th></th></tr></thead>
   <tbody>
   {% for c in rows %}
     <tr class="{{ '' if c.active else 'campaign-off' }}">
-      <td><strong>{{ c.name }}</strong>{% if c.code %}<br><code>{{ c.code }}</code>{% endif %}{% if not c.active %}<br><small>paused</small>{% endif %}</td>
+      <td><strong>{{ c.name }}</strong>{% if c.code %}<br><code>{{ c.code }}</code>{% endif %}{% if not c.active %}<br><small>{{ t("paused") }}</small>{% endif %}</td>
       <td><small>{{ describe[c.id] }}</small>{% if c.note %}<br><small class="muted">{{ c.note }}</small>{% endif %}</td>
       <td class="num">{{ uses[c.id] }}{% if c.max_uses %} / {{ c.max_uses }}{% endif %}</td>
       <td class="num" style="white-space:nowrap">
-        <a href="?edit={{ c.id }}#form" class="small" role="button">Edit</a>
-        <form method="post" action="/admin/campaigns/{{ c.id }}/toggle" class="inline"><button class="small outline secondary">{{ 'Pause' if c.active else 'Resume' }}</button></form>
+        <a href="?edit={{ c.id }}#form" class="small" role="button">{{ t("Edit") }}</a>
+        <form method="post" action="/admin/campaigns/{{ c.id }}/toggle" class="inline"><button class="small outline secondary">{{ t('Pause') if c.active else t('Resume') }}</button></form>
       </td>
     </tr>
   {% else %}
-    <tr><td colspan="4"><em>No campaigns yet. Start from a preset below.</em></td></tr>
+    <tr><td colspan="4"><em>{{ t("No campaigns yet. Start from a preset below") }}.</em></td></tr>
   {% endfor %}
   </tbody>
 </table>
 
-<h4 id="form">{% if editing and editing.id %}Edit “{{ editing.name }}”{% else %}New campaign{% endif %}</h4>
+<h4 id="form">{% if editing and editing.id %}{{ t("Edit “") }}{{ editing.name }}”{% else %}{{ t("New campaign") }}{% endif %}</h4>
 <div class="preset-row">
-  <small class="muted">Start from:</small>
-  {% for key, p in presets.items() %}<a href="?preset={{ key }}#form" role="button" class="small outline">{{ p.name }}</a>{% endfor %}
-  {% if editing %}<a href="/admin/campaigns#form" role="button" class="small outline secondary">Blank</a>{% endif %}
+  <small class="muted">{{ t("Start from") }}:</small>
+  {% for key, p in presets.items() %}<a href="?preset={{ key }}#form" role="button" class="small outline">{{ t(p.name) }}</a>{% endfor %}
+  {% if editing %}<a href="/admin/campaigns#form" role="button" class="small outline secondary">{{ t("Blank") }}</a>{% endif %}
 </div>
 {% set c = editing %}
 {% set money_reward = c and c.reward.value in money_rewards %}
 <form method="post" action="/admin/campaigns">
   {% if c and c.id %}<input type="hidden" name="id" value="{{ c.id }}">{% endif %}
   <div class="grid">
-    <label>Name<input name="name" value="{{ c.name if c else '' }}" required></label>
-    <label>Promo code <small class="muted">(empty = automatic)</small><input name="code" value="{{ c.code if c else '' }}" autocapitalize="characters" placeholder="e.g. WELCOME10"></label>
+    <label>{{ t("Name") }}<input name="name" value="{{ c.name if c else '' }}" required></label>
+    <label>{{ t("Promo code") }} <small class="muted">({{ t("empty = automatic") }})</small><input name="code" value="{{ c.code if c else '' }}" autocapitalize="characters" placeholder="{{ t('e.g. WELCOME10') }}"></label>
   </div>
 
   <fieldset>
-    <legend><strong>Reward</strong></legend>
+    <legend><strong>{{ t("Reward") }}</strong></legend>
     <div class="grid">
-      <label>Type
+      <label>{{ t("Type") }}
         <select name="reward">
-          {% for r in rewards %}<option value="{{ r.value }}" {% if c and c.reward == r %}selected{% endif %}>{{ {'percent_off': '% off', 'amount_off': 'Amount off', 'fixed_price': 'Set price per item', 'buy_x_get_y': 'Buy X get Y', 'bundle': 'Bundle: any X items for a price'}[r.value] }}</option>{% endfor %}
+          {% for r in rewards %}<option value="{{ r.value }}" {% if c and c.reward == r %}selected{% endif %}>{{ t({'percent_off': '% off', 'amount_off': 'Amount off', 'fixed_price': 'Set price per item', 'buy_x_get_y': 'Buy X get Y', 'bundle': 'Bundle: any X items for a price'}[r.value]) }}</option>{% endfor %}
         </select>
       </label>
-      <label>Value <small class="muted">(% for “% off” and “Buy X get Y”, otherwise an amount)</small>
+      <label>{{ t("Value") }} <small class="muted">({{ t("% for “% off” and “Buy X get Y”, otherwise an amount") }})</small>
         <input name="value" inputmode="decimal" value="{{ (money(c.value, False) if money_reward else c.value) if c else '' }}"></label>
     </div>
     <div class="grid">
-      <label>Buy X <small class="muted">(buy X get Y, bundle size)</small><input name="buy_qty" type="number" min="0" value="{{ c.buy_qty if c else 0 }}"></label>
-      <label>Get Y <small class="muted">(buy X get Y)</small><input name="get_qty" type="number" min="0" value="{{ c.get_qty if c else 0 }}"></label>
-      <label>Max off per bill <small class="muted">(0 = no cap)</small><input name="max_discount" inputmode="decimal" value="{{ money(c.max_discount, False) if c else 0 }}"></label>
+      <label>{{ t("Buy X") }} <small class="muted">({{ t("buy X get Y, bundle size") }})</small><input name="buy_qty" type="number" min="0" value="{{ c.buy_qty if c else 0 }}"></label>
+      <label>{{ t("Get Y") }} <small class="muted">({{ t("buy X get Y") }})</small><input name="get_qty" type="number" min="0" value="{{ c.get_qty if c else 0 }}"></label>
+      <label>{{ t("Max off per bill") }} <small class="muted">({{ t("0 = no cap") }})</small><input name="max_discount" inputmode="decimal" value="{{ money(c.max_discount, False) if c else 0 }}"></label>
     </div>
-    <small class="muted">“Amount off” takes the amount off each matching item, or once off the bill when the campaign covers the whole menu. In “Buy X get Y” the cheapest items are the discounted ones; 100% means free.</small>
+    <small class="muted">{{ t("“Amount off” takes the amount off each matching item, or once off the bill when the campaign covers the whole menu. In “Buy X get Y” the cheapest items are the discounted ones; 100% means free") }}.</small>
   </fieldset>
 
   <fieldset>
-    <legend><strong>When</strong></legend>
+    <legend><strong>{{ t("When") }}</strong></legend>
     <div>
-      {% for d in range(7) %}<label class="inline-check"><input type="checkbox" name="days" value="{{ d }}" {% if not c or (d|string) in c.days %}checked{% endif %}> {{ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][d] }}</label> {% endfor %}
+      {% for d in range(7) %}<label class="inline-check"><input type="checkbox" name="days" value="{{ d }}" {% if not c or (d|string) in c.days %}checked{% endif %}> {{ t(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][d]) }}</label> {% endfor %}
     </div>
     <div class="grid">
-      <label>From (time) <input name="start_time" type="time" value="{{ c.start_time.strftime('%H:%M') if c and c.start_time else '' }}"></label>
-      <label>Until (time) <input name="end_time" type="time" value="{{ c.end_time.strftime('%H:%M') if c and c.end_time else '' }}"></label>
-      <label>Start date <input name="starts_on" type="date" value="{{ c.starts_on or '' if c else '' }}"></label>
-      <label>End date <input name="ends_on" type="date" value="{{ c.ends_on or '' if c else '' }}"></label>
+      <label>{{ t("From (time") }}) <input name="start_time" type="time" value="{{ c.start_time.strftime('%H:%M') if c and c.start_time else '' }}"></label>
+      <label>{{ t("Until (time") }}) <input name="end_time" type="time" value="{{ c.end_time.strftime('%H:%M') if c and c.end_time else '' }}"></label>
+      <label>{{ t("Start date") }} <input name="starts_on" type="date" value="{{ c.starts_on or '' if c else '' }}"></label>
+      <label>{{ t("End date") }} <input name="ends_on" type="date" value="{{ c.ends_on or '' if c else '' }}"></label>
     </div>
-    <small class="muted">Leave times empty for all day. An end time before the start runs past midnight (e.g. 22:00–02:00).</small>
+    <small class="muted">{{ t("Leave times empty for all day. An end time before the start runs past midnight (e.g. 22:00–02:00") }}).</small>
   </fieldset>
 
   <fieldset>
-    <legend><strong>Where and what</strong> <small class="muted">(nothing ticked = everything)</small></legend>
-    {% if branches|length > 1 %}<div>Branches: {% for b in branches %}<label class="inline-check"><input type="checkbox" name="branch_ids" value="{{ b.id }}" {% if c and b.id in ids(c.branch_ids) %}checked{% endif %}> {{ b.name }}</label> {% endfor %}</div>{% endif %}
-    <div>Order types: {% for ot, label in [('dine_in', 'Dine-in'), ('takeaway', 'Takeaway'), ('delivery', 'Delivery')] %}<label class="inline-check"><input type="checkbox" name="order_types" value="{{ ot }}" {% if c and ot in names(c.order_types) %}checked{% endif %}> {{ label }}</label> {% endfor %}</div>
-    <div>Categories: {% for cat in categories %}<label class="inline-check"><input type="checkbox" name="category_ids" value="{{ cat.id }}" {% if c and cat.id in ids(c.category_ids) %}checked{% endif %}> {{ cat.name }}</label> {% endfor %}</div>
-    <label>Specific dishes <small class="muted">(Ctrl/⌘-click for several)</small>
+    <legend><strong>{{ t("Where and what") }}</strong> <small class="muted">({{ t("nothing ticked = everything") }})</small></legend>
+    {% if branches|length > 1 %}<div>{{ t("Branches") }}: {% for b in branches %}<label class="inline-check"><input type="checkbox" name="branch_ids" value="{{ b.id }}" {% if c and b.id in ids(c.branch_ids) %}checked{% endif %}> {{ b.name }}</label> {% endfor %}</div>{% endif %}
+    <div>{{ t("Order types") }}: {% for ot, label in [('dine_in', 'Dine-in'), ('takeaway', 'Takeaway'), ('delivery', 'Delivery')] %}<label class="inline-check"><input type="checkbox" name="order_types" value="{{ ot }}" {% if c and ot in names(c.order_types) %}checked{% endif %}> {{ t(label) }}</label> {% endfor %}</div>
+    <div>{{ t("Categories") }}: {% for cat in categories %}<label class="inline-check"><input type="checkbox" name="category_ids" value="{{ cat.id }}" {% if c and cat.id in ids(c.category_ids) %}checked{% endif %}> {{ cat.name }}</label> {% endfor %}</div>
+    <label>{{ t("Specific dishes") }} <small class="muted">({{ t("Ctrl/⌘-click for several") }})</small>
       <select name="item_ids" multiple size="5">
         {% for i in items %}<option value="{{ i.id }}" {% if c and i.id in ids(c.item_ids) %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
       </select>
@@ -84,15 +84,15 @@
   </fieldset>
 
   <fieldset>
-    <legend><strong>Conditions and limits</strong></legend>
+    <legend><strong>{{ t("Conditions and limits") }}</strong></legend>
     <div class="grid">
-      <label>Minimum spend <input name="min_spend" inputmode="decimal" value="{{ money(c.min_spend, False) if c else 0 }}"></label>
-      <label>Max bills in total <small class="muted">(0 = unlimited)</small><input name="max_uses" type="number" min="0" value="{{ c.max_uses if c else 0 }}"></label>
+      <label>{{ t("Minimum spend") }} <input name="min_spend" inputmode="decimal" value="{{ money(c.min_spend, False) if c else 0 }}"></label>
+      <label>{{ t("Max bills in total") }} <small class="muted">({{ t("0 = unlimited") }})</small><input name="max_uses" type="number" min="0" value="{{ c.max_uses if c else 0 }}"></label>
     </div>
-    <label class="inline-check"><input type="checkbox" name="stackable" {% if c and c.stackable %}checked{% endif %}> Stacks with other campaigns</label>
-    <label class="inline-check"><input type="checkbox" name="active" {% if not c or c.active %}checked{% endif %}> Active</label>
-    <label>Internal note<input name="note" value="{{ c.note if c else '' }}" placeholder="e.g. Instagram promo, approved by owner"></label>
+    <label class="inline-check"><input type="checkbox" name="stackable" {% if c and c.stackable %}checked{% endif %}> {{ t("Stacks with other campaigns") }}</label>
+    <label class="inline-check"><input type="checkbox" name="active" {% if not c or c.active %}checked{% endif %}> {{ t("Active") }}</label>
+    <label>{{ t("Internal note") }}<input name="note" value="{{ c.note if c else '' }}" placeholder="{{ t('e.g. Instagram promo, approved by owner') }}"></label>
   </fieldset>
-  <button>Save campaign</button>
+  <button>{{ t("Save campaign") }}</button>
 </form>
 {% endblock %}

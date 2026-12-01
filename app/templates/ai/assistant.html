@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}AI assistant{% endblock %}
+{% block title %}{{ t("AI assistant") }}{% endblock %}
 {% block content %}
 {% include "ai/_tabs.html" %}
 {% if not ai_enabled %}{% include "ai/_setup.html" %}{% else %}
@@ -7,7 +7,7 @@
   {% include "ai/_chat.html" %}
   {% if not messages %}
   <div class="examples">
-    <p class="muted">Ask anything about your sales, costs, stock or staff. For example:</p>
+    <p class="muted">{{ t("Ask anything about your sales, costs, stock or staff. For example") }}:</p>
     {% for e in examples %}
       <button class="chip" hx-post="/ai/ask" hx-vals='{"question": "{{ e }}"}' hx-target="#chat" hx-swap="outerHTML"
               hx-on::before-request="this.closest('.examples').remove()">{{ e }}</button>
@@ -16,10 +16,10 @@
   {% endif %}
   <form hx-post="/ai/ask" hx-target="#chat" hx-swap="outerHTML" hx-disabled-elt="find button"
         hx-on::after-request="this.reset()" class="ask" role="group">
-    <input name="question" placeholder="e.g. Why was Tuesday slow?" required autocomplete="off" maxlength="2000">
-    <button>Ask <span class="htmx-indicator">…</span></button>
+    <input name="question" placeholder="{{ t('e.g. Why was Tuesday slow?') }}" required autocomplete="off" maxlength="2000">
+    <button>{{ t("Ask") }} <span class="htmx-indicator">…</span></button>
   </form>
-  <form method="post" action="/ai/clear" class="c"><button class="small outline secondary">Start a new conversation</button></form>
+  <form method="post" action="/ai/clear" class="c"><button class="small outline secondary">{{ t("Start a new conversation") }}</button></form>
 </div>
 {% endif %}
 {% include "ai/_footer.html" %}

@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 {% from "reports/_macros.html" import filters with context %}
 {% set tab = 'expenses' %}
-{% block title %}Expenses{% endblock %}
+{% block title %}{{ t("Expenses") }}{% endblock %}
 {% block content %}
 {% include "reports/_tabs.html" %}
 {{ filters('/reports/expenses', period, periods, branch_key, branches_all) }}
-<h3>Expenses <small class="muted">{{ range_text }} · total {{ money(total) }}</small></h3>
+<h3>{{ t("Expenses") }} <small class="muted">{{ range_text }} · {{ t("total") }} {{ money(total) }}</small></h3>
 <article>
   <form method="post" action="/reports/expenses" role="group">
-    <select name="branch_id" aria-label="Branch">{% for b in scope %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
-    <input type="date" name="day" value="{{ today }}" required aria-label="Date">
-    <select name="category" aria-label="Category">{% for c in categories %}<option value="{{ c.value }}">{{ c.value|capitalize }}</option>{% endfor %}</select>
-    <input name="amount" placeholder="Amount" inputmode="decimal" required aria-label="Amount">
-    <input name="note" placeholder="Note (e.g. PLN electricity Nov)" aria-label="Note">
-    <button>Add</button>
+    <select name="branch_id" aria-label="{{ t('Branch') }}">{% for b in scope %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+    <input type="date" name="day" value="{{ today }}" required aria-label="{{ t('Date') }}">
+    <select name="category" aria-label="{{ t('Category') }}">{% for c in categories %}<option value="{{ c.value }}">{{ t(c.value|capitalize) }}</option>{% endfor %}</select>
+    <input name="amount" placeholder="{{ t('Amount') }}" inputmode="decimal" required aria-label="{{ t('Amount') }}">
+    <input name="note" placeholder="{{ t('Note (e.g. PLN electricity Nov)') }}" aria-label="{{ t('Note') }}">
+    <button>{{ t("Add") }}</button>
   </form>
 </article>
 <table class="striped">
-  <thead><tr><th>Date</th>{% if scope|length > 1 %}<th>Branch</th>{% endif %}<th>Category</th><th>Note</th><th class="num">Amount</th><th></th></tr></thead>
+  <thead><tr><th>{{ t("Date") }}</th>{% if scope|length > 1 %}<th>{{ t("Branch") }}</th>{% endif %}<th>{{ t("Category") }}</th><th>{{ t("Note") }}</th><th class="num">{{ t("Amount") }}</th><th></th></tr></thead>
   {% for e in rows %}
   <tr><td>{{ e.day.strftime('%d %b %Y') }}</td>{% if scope|length > 1 %}<td>{{ names[e.branch_id] }}</td>{% endif %}
-      <td>{{ e.category.value|capitalize }}</td><td>{{ e.note }}</td><td class="num">{{ money(e.amount, False) }}</td>
-      <td><form method="post" action="/reports/expenses/{{ e.id }}/delete"><button class="small outline secondary">Delete</button></form></td></tr>
-  {% else %}<tr><td colspan="6"><em>No expenses in this period.</em></td></tr>{% endfor %}
+      <td>{{ t(e.category.value|capitalize) }}</td><td>{{ e.note }}</td><td class="num">{{ money(e.amount, False) }}</td>
+      <td><form method="post" action="/reports/expenses/{{ e.id }}/delete"><button class="small outline secondary">{{ t("Delete") }}</button></form></td></tr>
+  {% else %}<tr><td colspan="6"><em>{{ t("No expenses in this period") }}.</em></td></tr>{% endfor %}
 </table>
-<p class="muted small-note">Record costs that aren't ingredients or clocked hours: rent, electricity, fixed salaries, packaging, delivery-app commission. They feed the P&amp;L's operating profit.</p>
+<p class="muted small-note">{{ t("Record costs that aren't ingredients or clocked hours: rent, electricity, fixed salaries, packaging, delivery-app commission. They feed the P&L's operating profit") }}.</p>
 {% endblock %}

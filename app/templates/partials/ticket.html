@@ -5,7 +5,7 @@
     {% for l in lines %}
       <tr>
         <td>
-          {{ l.name }}{% if l.kitchen_status.value != 'new' %} <mark class="{{ l.kitchen_status.value }}">{{ l.kitchen_status.value }}</mark>{% endif %}
+          {{ l.name }}{% if l.kitchen_status.value != 'new' %} <mark class="{{ l.kitchen_status.value }}">{{ t(l.kitchen_status.value) }}</mark>{% endif %}
           {% if l.modifiers %}<br><small>{{ l.modifiers }}</small>{% endif %}
           {% if l.note %}<br><small><em>{{ l.note }}</em></small>{% endif %}
         </td>
@@ -29,7 +29,7 @@
       {% if order.discount %}<tr><td colspan="2">{{ t("Discount") }}</td><td class="num">−{{ money(order.discount, False) }}</td></tr>{% endif %}
       <tr><td colspan="2">{{ t("Subtotal") }}</td><td class="num">{{ money(order.subtotal, False) }}</td></tr>
       {% if order.service_charge %}<tr><td colspan="2">{{ t("Service") }}</td><td class="num">{{ money(order.service_charge, False) }}</td></tr>{% endif %}
-      <tr><td colspan="2">{{ settings.tax_label }} {{ (settings.tax_rate * 100)|round(1) }}%{% if settings.tax_inclusive %} (incl.){% endif %}</td><td class="num">{{ money(order.tax, False) }}</td></tr>
+      <tr><td colspan="2">{{ settings.tax_label }} {{ (settings.tax_rate * 100)|round(1) }}%{% if settings.tax_inclusive %} ({{ t("incl") }}.){% endif %}</td><td class="num">{{ money(order.tax, False) }}</td></tr>
       <tr class="total"><td colspan="2">{{ t("Total") }}</td><td class="num">{{ money(order.total) }}</td></tr>
       {% if paid %}<tr><td colspan="2">{{ t("Paid") }}</td><td class="num">{{ money(paid, False) }}</td></tr>
       <tr><td colspan="2">{{ t("Balance") }}</td><td class="num">{{ money(balance) }}</td></tr>{% endif %}

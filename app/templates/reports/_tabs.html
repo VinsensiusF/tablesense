@@ -1,6 +1,6 @@
 <nav class="tabs">
-  <a href="/reports" {% if tab == 'dash' %}aria-current="page"{% endif %}>Financial summary</a>
-  <a href="/reports/branches" {% if tab == 'branches' %}aria-current="page"{% endif %}>Branch KPIs</a>
-  <a href="/reports/loss" {% if tab == 'loss' %}aria-current="page"{% endif %}>Loss prevention</a>
-  <a href="/reports/expenses" {% if tab == 'expenses' %}aria-current="page"{% endif %}>Expenses</a>
+  <a href="/reports" {% if tab == 'dash' %}aria-current="page"{% endif %}>{{ t("Financial summary") }}</a>
+  <a href="/reports/branches" {% if tab == 'branches' %}aria-current="page"{% endif %}>{{ t("Branch KPIs") }}</a>
+  <a href="/reports/loss" {% if tab == 'loss' %}aria-current="page"{% endif %}>{{ t("Loss prevention") }}</a>
+  <a href="/reports/expenses" {% if tab == 'expenses' %}aria-current="page"{% endif %}>{{ t("Expenses") }}</a>
 </nav>

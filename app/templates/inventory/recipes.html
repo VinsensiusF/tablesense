@@ -1,47 +1,45 @@
 {% extends "base.html" %}
 {% set tab = 'recipes' %}
-{% block title %}Recipes &amp; margins{% endblock %}
+{% block title %}{{ t("Recipes & margins") }}{% endblock %}
 {% block content %}
 {% include "inventory/_tabs.html" %}
-<h3>Recipes &amp; margins</h3>
-<p class="muted">Food cost % = ingredient cost ÷ menu price{{ ' without tax' if tax_inclusive }}. Each dish is judged on the
-  higher of its <strong>average</strong> cost (stock on the shelf) and its <strong>latest</strong> cost (last delivery price),
-  so a price rise shows here the day it's received. Default target {{ default_target|round(1) }}%.</p>
+<h3>{{ t("Recipes & margins") }}</h3>
+<p class="muted">{{ t("Food cost % = ingredient cost ÷ menu price") }}{{ ' without tax' if tax_inclusive }}. {{ t("Each dish is judged on the higher of its") }} <strong>{{ t("average") }}</strong> {{ t("cost (stock on the shelf) and its") }} <strong>{{ t("latest") }}</strong> {{ t("cost (last delivery price), so a price rise shows here the day it's received. Default target") }} {{ default_target|round(1) }}%.</p>
 {% set alerts = rows|selectattr('over_target')|list %}
-{% if alerts %}<p class="flash error">{{ alerts|length }} dish(es) over their food-cost target. Suggested prices restore the target margin.</p>{% endif %}
+{% if alerts %}<p class="flash error">{{ alerts|length }} {{ t("dish(es) over their food-cost target. Suggested prices restore the target margin") }}.</p>{% endif %}
 <div class="overflow-auto">
 <table class="striped">
-  <thead><tr><th>Dish</th><th class="num">Price</th><th class="num">Avg cost</th><th class="num">Latest cost</th>
-    <th class="num">Margin</th><th class="num">Food cost</th><th class="num">Target</th><th>Suggested</th></tr></thead>
+  <thead><tr><th>{{ t("Dish") }}</th><th class="num">{{ t("Price") }}</th><th class="num">{{ t("Avg cost") }}</th><th class="num">{{ t("Latest cost") }}</th>
+    <th class="num">{{ t("Margin") }}</th><th class="num">{{ t("Food cost") }}</th><th class="num">{{ t("Target") }}</th><th>{{ t("Suggested") }}</th></tr></thead>
   {% for r in rows %}
   <tr>
     <td><a href="/inventory/recipes/{{ r.item.id }}">{{ r.item.name }}</a></td>
     <td class="num">{{ money(r.item.price, False) }}</td>
     {% if r.has_recipe %}
     <td class="num">{{ money(r.avg_cost, False) }}</td>
-    <td class="num">{{ money(r.latest_cost, False) }}{% if r.trend == 'up' %} <small class="pct bad" title="Latest delivery price is above the average">▲</small>{% elif r.trend == 'down' %} <small class="pct ok" title="Latest delivery price is below the average">▼</small>{% endif %}</td>
+    <td class="num">{{ money(r.latest_cost, False) }}{% if r.trend == 'up' %} <small class="pct bad" title="{{ t('Latest delivery price is above the average') }}">▲</small>{% elif r.trend == 'down' %} <small class="pct ok" title="{{ t('Latest delivery price is below the average') }}">▼</small>{% endif %}</td>
     <td class="num">{{ money(r.margin, False) }}</td>
     <td class="num"><span class="pct {{ 'bad' if r.over_target else 'ok' }}">{{ r.pct|round(1) }}%</span></td>
     <td class="num">{{ r.target|round(0)|int }}%</td>
     <td>{% if r.suggested_price %}
       <form method="post" action="/inventory/recipes/{{ r.item.id }}/apply-price" style="margin:0">
-        <button class="small" title="Set menu price to {{ money(r.suggested_price) }}">Set {{ money(r.suggested_price, False) }}</button></form>
+        <button class="small" title="Set menu price to {{ money(r.suggested_price) }}">{{ t("Set") }} {{ money(r.suggested_price, False) }}</button></form>
       {% endif %}</td>
     {% else %}
-    <td colspan="6"><em>no recipe yet</em></td>
+    <td colspan="6"><em>{{ t("no recipe yet") }}</em></td>
     {% endif %}
   </tr>
   {% endfor %}
 </table>
 </div>
-<h4>Recent purchase prices</h4>
+<h4>{{ t("Recent purchase prices") }}</h4>
 {% if changes %}
 <table>
-  <thead><tr><th>When</th><th>Ingredient</th><th class="num">Paid per unit</th><th class="num">Average before → after</th></tr></thead>
+  <thead><tr><th>{{ t("When") }}</th><th>{{ t("Ingredient") }}</th><th class="num">{{ t("Paid per unit") }}</th><th class="num">{{ t("Average before → after") }}</th></tr></thead>
   {% for c in changes %}{% set i = ingredients.get(c.ingredient_id) %}
   <tr><td>{{ fmt(c.created_at) }}</td><td>{{ i.name }}</td><td class="num">{{ money(c.purchase_price, False) }} / {{ i.unit }}</td>
       <td class="num">{{ money(c.old_avg, False) }} → {{ money(c.new_avg, False) }}</td></tr>
   {% endfor %}
 </table>
-{% else %}<p class="muted">Prices are recorded when you receive a purchase order.</p>{% endif %}
+{% else %}<p class="muted">{{ t("Prices are recorded when you receive a purchase order") }}.</p>{% endif %}
 {% endblock %}

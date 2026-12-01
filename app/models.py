@@ -4,6 +4,7 @@ from decimal import Decimal
 from enum import Enum
 from uuid import uuid4
 
+import sqlalchemy as sa
 from sqlmodel import Field, SQLModel
 
 
@@ -45,6 +46,7 @@ class OrderStatus(str, Enum):
     open = "open"
     paid = "paid"
     void = "void"
+    refunded = "refunded"  # was paid; the money went back to the guest
 
 
 class KitchenStatus(str, Enum):
@@ -130,6 +132,13 @@ class Shift(Synced, table=True):
 
 
 class Order(Synced, table=True):
+    # A table holds one open bill. Enforced by the database too, so two tills (or a till and a
+    # guest's QR order) opening the same table at the same instant can't create a second bill.
+    __table_args__ = (
+        sa.Index("uq_order_open_table", "table_id", unique=True,
+                 sqlite_where=sa.text("status = 'open'"), postgresql_where=sa.text("status = 'open'")),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     branch_id: int = Field(foreign_key="branch.id")
     table_id: int | None = Field(default=None, foreign_key="diningtable.id")
@@ -152,6 +161,9 @@ class Order(Synced, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     closed_at: datetime | None = None
     void_reason: str = ""
+    refunded_at: datetime | None = None
+    refunded_by: int | None = Field(default=None, foreign_key="user.id")
+    refund_reason: str = ""
 
 
 class OrderItem(Synced, table=True):
@@ -352,6 +364,7 @@ class AuditKind(str, Enum):
     discount = "discount"
     removed_after_send = "removed_after_send"  # a line the kitchen already had was taken off the bill
     cash_variance = "cash_variance"
+    refund = "refund"  # a paid bill refunded (manager-approved)
 
 
 class AuditEvent(Synced, table=True):

@@ -1,34 +1,34 @@
 {% extends "base.html" %}
-{% block title %}Shift{% endblock %}
+{% block title %}{{ t("Shift") }}{% endblock %}
 {% block content %}
-<h3>Cash shift · {{ branch.name }}</h3>
+<h3>{{ t("Cash shift") }} · {{ branch.name }}</h3>
 {% if shift %}
 <article>
-  <p>Open since {{ fmt(shift.opened_at, '%Y-%m-%d %H:%M') }} · Opening float {{ money(shift.opening_float) }}</p>
+  <p>{{ t("Open since") }} {{ fmt(shift.opened_at, '%Y-%m-%d %H:%M') }} · {{ t("Opening float") }} {{ money(shift.opening_float) }}</p>
   <table>
     {% for m, amt in summary.by_method.items() %}<tr><td>{{ m|upper }}</td><td class="num">{{ money(amt) }}</td></tr>{% endfor %}
-    <tr class="total"><td>Takings ({{ summary.orders }} orders)</td><td class="num">{{ money(summary.takings) }}</td></tr>
-    {% if summary.tips %}<tr><td>Tips (all methods, shared via Attendance → Tips)</td><td class="num">{{ money(summary.tips) }}</td></tr>{% endif %}
-    <tr><td>Expected cash in drawer</td><td class="num">{{ money(summary.expected_cash) }}</td></tr>
+    <tr class="total"><td>{{ t("Takings") }} ({{ summary.orders }} {{ t("orders") }})</td><td class="num">{{ money(summary.takings) }}</td></tr>
+    {% if summary.tips %}<tr><td>{{ t("Tips (all methods, shared via Attendance → Tips") }})</td><td class="num">{{ money(summary.tips) }}</td></tr>{% endif %}
+    <tr><td>{{ t("Expected cash in drawer") }}</td><td class="num">{{ money(summary.expected_cash) }}</td></tr>
   </table>
-  {% if summary.open_orders %}<p class="flash error">{{ summary.open_orders }} order(s) still open.</p>{% endif %}
+  {% if summary.open_orders %}<p class="flash error">{{ summary.open_orders }} {{ t("order(s) still open") }}.</p>{% endif %}
   <form method="post" action="/shifts/close" role="group">
-    <input name="counted_cash" placeholder="Counted cash" inputmode="decimal" required>
-    <button>Close shift</button>
+    <input name="counted_cash" placeholder="{{ t('Counted cash') }}" inputmode="decimal" required>
+    <button>{{ t("Close shift") }}</button>
   </form>
 </article>
 {% else %}
 <article>
   <form method="post" action="/shifts/open" role="group">
-    <input name="opening_float" placeholder="Opening float (cash in drawer)" inputmode="decimal">
-    <button>Open shift</button>
+    <input name="opening_float" placeholder="{{ t('Opening float (cash in drawer)') }}" inputmode="decimal">
+    <button>{{ t("Open shift") }}</button>
   </form>
 </article>
 {% endif %}
 {% if recent %}
-<h4>Recent shifts</h4>
+<h4>{{ t("Recent shifts") }}</h4>
 <table>
-  <thead><tr><th>Closed</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Variance</th></tr></thead>
+  <thead><tr><th>{{ t("Closed") }}</th><th class="num">{{ t("Expected") }}</th><th class="num">{{ t("Counted") }}</th><th class="num">{{ t("Variance") }}</th></tr></thead>
   {% for s in recent %}
   <tr><td>{{ fmt(s.closed_at, '%Y-%m-%d %H:%M') }}</td><td class="num">{{ money(s.expected_cash) }}</td>
       <td class="num">{{ money(s.counted_cash) }}</td><td class="num">{{ money(s.counted_cash - s.expected_cash) }}</td></tr>

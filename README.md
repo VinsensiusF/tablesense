@@ -21,7 +21,7 @@ Most POS demos stop at "add item, take payment". TableSense goes after the probl
 |---|---|
 | **The internet drops mid-service** | Each branch can run a node server with SQLite. A transactional outbox and idempotent uuid upserts push sales to HQ when the line is back, with no duplicates and nothing to merge, because every row has exactly one writer. |
 | **Ingredient prices move, menu prices don't** | Every sale snapshots its unit cost. Weighted-average cost updates on each purchase, and the margins page flags dishes that slipped past their target food-cost %, with a rounded suggested price you can apply in one tap. |
-| **Shrinkage and staff theft** | Voids, discounts, items removed after sending, and short cash drawers are audited. Staff whose rate is ≥2× the team's are flagged, and stock-count variance shows where ingredients disappear. |
+| **Shrinkage and staff theft** | Voids, discounts, refunds, items removed after sending, and short cash drawers are audited. Staff whose rate is ≥2× the team's are flagged, and stock-count variance shows where ingredients disappear. |
 | **Managers don't read reports** | A Claude-powered assistant answers questions about sales, stock and staff using read-only tools over the same service layer, and writes a daily briefing with concrete menu actions. |
 | **Promotions that leak money** | One campaign engine covers happy hours, promo codes, buy-X-get-Y and combo prices, with schedules, scope, minimum spend, limits and stacking rules. Promo codes feed the loss report, which points out a code typed mostly by one cashier. |
 | **No-shows and walk-out queues** | Bookings that can't double-book a table, a waitlist that tracks real wait times, and one-tap WhatsApp "your table is ready" messages, with no paid API. |
@@ -118,9 +118,9 @@ pip install -r requirements-e2e.txt && python -m playwright install chromium
 pytest e2e --browser chromium  # end-to-end, in a real browser
 ```
 
-117 tests cover money and tax maths, order flow, stock deduction, costing, attendance, reports, sync (including idempotent re-push, read-only guards and id translation), migrations, PIN throttling, printing, loss rules, tips, guest ordering, campaign rewards and time windows, promo codes, reservations, WhatsApp links and the language toggle, plus edge cases such as comped bills, double payments, cross-branch permissions and overlapping attendance corrections.
+125 tests cover money and tax maths, order flow, stock deduction, costing, attendance, reports, sync (including idempotent re-push, read-only guards and id translation), migrations, PIN throttling, printing, loss rules, tips, guest ordering, campaign rewards and time windows, promo codes, reservations, WhatsApp links and the language toggle, plus edge cases such as comped bills, double payments, cross-branch permissions, overlapping attendance corrections, refunds and the one-open-bill-per-table guard.
 
-The end-to-end suite starts a real server on a fresh, migrated database with the demo restaurant and drives it with Playwright: login and PIN errors, a dine-in order through the kitchen screen to a split card/cash payment, manager discount and void, comped bills, promo codes, guest QR ordering paid with (mock) QRIS, reservations with double-booking, the clock station, the language toggle and role permissions. CI runs lint, tests and the browser suite on every push.
+The end-to-end suite starts a real server on a fresh, migrated database with the demo restaurant and drives it with Playwright: login and PIN errors, a dine-in order through the kitchen screen to a split card/cash payment, manager discount, void and refund, comped bills, promo codes, guest QR ordering paid with (mock) QRIS, reservations with double-booking, the clock station, the language toggle and role permissions. CI runs lint, tests and the browser suite on every push.
 
 ## Project structure
 

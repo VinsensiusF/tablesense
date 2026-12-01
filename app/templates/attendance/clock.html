@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Clock in / out{% endblock %}
+{% block title %}{{ t("Clock in / out") }}{% endblock %}
 {% block content %}
 <article class="clock">
   <h2>{{ settings.business_name }} · {{ branch.name }}</h2>
@@ -10,7 +10,7 @@
         {% for u in staff %}<option value="{{ u.id }}">{{ u.name }} · {{ {'in': '🟢 ', 'break': '🟡 ', 'out': '⚪ '}[states[u.id]] }}{{ t({'in': 'working', 'break': 'on break', 'out': 'off'}[states[u.id]]) }}</option>{% endfor %}
       </select>
     </label>
-    <label>PIN<input type="password" name="pin" inputmode="numeric" pattern="[0-9]*" required autofocus></label>
+    <label>{{ t("PIN") }}<input type="password" name="pin" inputmode="numeric" pattern="[0-9]*" required autofocus></label>
     <div class="clock-actions">
       <button name="action" value="in">{{ t("Clock in") }}</button>
       <button name="action" value="break_start" class="secondary">{{ t("Start break") }}</button>

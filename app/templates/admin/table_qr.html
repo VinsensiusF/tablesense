@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Table QR codes · {{ branch.name }}</title>
+<html lang="en"><head><meta charset="utf-8"><title>{{ t("Table QR codes") }} · {{ branch.name }}</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 1rem; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(7cm, 1fr)); gap: .8cm; }
@@ -9,14 +9,14 @@
   @media print { .noprint { display: none; } }
 </style></head>
 <body>
-<p class="noprint"><button onclick="window.print()">Print</button> Cut along the dashed lines and put one on each table.</p>
+<p class="noprint"><button onclick="window.print()">{{ t("Print") }}</button> {{ t("Cut along the dashed lines and put one on each table") }}.</p>
 <div class="cards">
 {% for c in cards %}
   <div class="card"><h2>{{ settings.business_name }}</h2>
     {{ c.svg|safe }}
-    <p><strong>Table {{ c.table.name }}</strong></p>
-    <p>Scan to see the menu and order{% if settings.payment_provider %} · pay with QRIS{% endif %}</p>
+    <p><strong>{{ t("Table") }} {{ c.table.name }}</strong></p>
+    <p>{{ t("Scan to see the menu and order") }}{% if settings.payment_provider %} · {{ t("pay with QRIS") }}{% endif %}</p>
     <p class="url">{{ c.url }}</p></div>
-{% else %}<p>No tables yet.</p>{% endfor %}
+{% else %}<p>{{ t("No tables yet") }}.</p>{% endfor %}
 </div>
 </body></html>

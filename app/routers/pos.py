@@ -25,7 +25,7 @@ from ..models import (
     ReservationStatus,
     User,
 )
-from ..money import MoneyError, to_minor
+from ..money import MoneyError, format_money, to_minor
 from ..services import campaigns
 from ..services import orders as svc
 from ..services import reservations as res
@@ -268,8 +268,6 @@ def pay(
         flash(request, str(exc), "error")
         return RedirectResponse(f"/pos/orders/{order.id}/pay", status_code=303)
     if payment.change:
-        from ..money import format_money
-
         flash(request, f"Give change: {format_money(payment.change)}", "success")
     if order.status == OrderStatus.paid:
         return RedirectResponse(f"/pos/orders/{order.id}/receipt", status_code=303)
@@ -322,6 +320,22 @@ def void(
     except POSError as exc:
         flash(request, str(exc), "error")
         return RedirectResponse(f"/pos/orders/{order.id}", status_code=303)
+
+
+@router.post("/orders/{order_id}/refund")
+def refund(
+    request: Request, order_id: int, reason: str = Form(""), food_wasted: str = Form(""),
+    user: User = Depends(managers), branch: Branch = Depends(active_branch), session: Session = Depends(get_session),
+):
+    order = _order_or_404(session, order_id, branch)
+    try:
+        svc.refund_order(session, order, current_shift(session, branch.id), user, reason, food_wasted == "on")
+        flash(request, f"Order #{order.id} refunded. Give back {format_money(order.total)}; card and QRIS refunds go "
+                       "back through the terminal or the provider's dashboard.", "success")
+    except POSError as exc:
+        session.rollback()
+        flash(request, str(exc), "error")
+    return RedirectResponse(f"/pos/orders/{order.id}/receipt", status_code=303)
 
 
 # ------------------------------------------------------------------ reservations and waitlist

@@ -29,7 +29,7 @@
       <input type="hidden" name="table_id" value="{{ tb.id }}">
       <button class="tile {{ 'busy' if o else 'free' }}">
         <strong>{{ tb.name }}</strong>
-        <small>{% if o %}{% if o.id in waiting_ids %}<span class="badge-qr">📱 new</span> {% endif %}#{{ o.id }} · {{ money(o.total) }}{% else %}{{ tb.seats }} {{ t("seats") }} · {{ t("free") }}{% endif %}</small>
+        <small>{% if o %}{% if o.id in waiting_ids %}<span class="badge-qr">📱 {{ t("new") }}</span> {% endif %}#{{ o.id }} · {{ money(o.total) }}{% else %}{{ tb.seats }} {{ t("seats") }} · {{ t("free") }}{% endif %}</small>
         {% if r %}<small><span class="badge-res">{{ t("Reserved") }} {{ fmt(r.at, '%H:%M') }}</span> {{ r.name }} · {{ r.party_size }}</small>{% endif %}
       </button>
     </form>

@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% set tab = 'report' %}
-{% block title %}Edit attendance{% endblock %}
+{% block title %}{{ t("Edit attendance") }}{% endblock %}
 {% block content %}
 {% include "attendance/_tabs.html" %}
 <article style="max-width: 560px">
-  <h4>{{ staff.name }} · correct attendance</h4>
-  {% if entry.edit_reason %}<p class="muted">Last edited by {{ editor.name if editor else '?' }}: “{{ entry.edit_reason }}”</p>{% endif %}
+  <h4>{{ staff.name }} · {{ t("correct attendance") }}</h4>
+  {% if entry.edit_reason %}<p class="muted">{{ t("Last edited by") }} {{ editor.name if editor else '?' }}: “{{ entry.edit_reason }}”</p>{% endif %}
   <form method="post">
-    <label>Clock in<input type="datetime-local" name="clock_in" value="{{ in_value }}" required></label>
-    <label>Clock out<input type="datetime-local" name="clock_out" value="{{ out_value }}"></label>
-    <label>Reason (kept for the record)<input name="reason" required placeholder="e.g. forgot to clock out, left at 22:00"></label>
-    <button>Save correction</button>
+    <label>{{ t("Clock in") }}<input type="datetime-local" name="clock_in" value="{{ in_value }}" required></label>
+    <label>{{ t("Clock out") }}<input type="datetime-local" name="clock_out" value="{{ out_value }}"></label>
+    <label>{{ t("Reason (kept for the record") }})<input name="reason" required placeholder="{{ t('e.g. forgot to clock out, left at 22:00') }}"></label>
+    <button>{{ t("Save correction") }}</button>
   </form>
 </article>
 {% endblock %}

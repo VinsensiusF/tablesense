@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Tables{% endblock %}
+{% block title %}{{ t("Tables") }}{% endblock %}
 {% block content %}
-<h3>Tables · {{ branch.name }}</h3>
+<h3>{{ t("Tables") }} · {{ branch.name }}</h3>
 <form method="post" action="/admin/tables" role="group">
-  <input name="name" placeholder="Table name, e.g. T9" required>
+  <input name="name" placeholder="{{ t('Table name, e.g. T9') }}" required>
   <input name="seats" type="number" value="4" min="1">
-  <button>Add table</button>
+  <button>{{ t("Add table") }}</button>
 </form>
-<p><a role="button" class="outline" href="/admin/tables/qr" target="_blank">Print table QR codes</a>
-  <small class="muted">Guests scan to see the menu, order{% if settings.payment_provider %} and pay with QRIS{% endif %}.</small></p>
-<table>{% for t in tables %}<tr><td>{{ t.name }}</td><td>{{ t.seats }} seats</td>
-  <td><form method="post" action="/admin/tables/{{ t.id }}/new-qr" style="margin:0"><button class="small outline secondary" title="Use if a code was copied or misused">New QR code</button></form></td></tr>{% endfor %}</table>
+<p><a role="button" class="outline" href="/admin/tables/qr" target="_blank">{{ t("Print table QR codes") }}</a>
+  <small class="muted">{{ t("Guests scan to see the menu, order") }}{% if settings.payment_provider %} {{ t("and pay with QRIS") }}{% endif %}.</small></p>
+<table>{% for tb in tables %}<tr><td>{{ tb.name }}</td><td>{{ tb.seats }} {{ t("seats") }}</td>
+  <td><form method="post" action="/admin/tables/{{ tb.id }}/new-qr" style="margin:0"><button class="small outline secondary" title="{{ t('Use if a code was copied or misused') }}">{{ t("New QR code") }}</button></form></td></tr>{% endfor %}</table>
 {% endblock %}

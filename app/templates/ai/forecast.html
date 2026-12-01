@@ -1,40 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Forecast & reorder{% endblock %}
+{% block title %}{{ t("Forecast & reorder") }}{% endblock %}
 {% block content %}
 {% include "ai/_tabs.html" %}
 <div class="floor-head">
-  <h3>Forecast · {{ branch.name }}</h3>
-  {% for n in (1, 3, 7) %}<a role="button" class="small {{ '' if n == days else 'outline' }}" href="?days={{ n }}">{{ n }} day{{ 's' if n > 1 }}</a>{% endfor %}
+  <h3>{{ t("Forecast") }} · {{ branch.name }}</h3>
+  {% for n in (1, 3, 7) %}<a role="button" class="small {{ '' if n == days else 'outline' }}" href="?days={{ n }}">{{ n }} {{ t("days") if n > 1 else t("day") }}</a>{% endfor %}
 </div>
-<p class="muted small-note">Expected portions = average sold on the same weekday over the last 4 weeks. Runs locally, no AI cost.</p>
+<p class="muted small-note">{{ t("Expected portions = average sold on the same weekday over the last 4 weeks. Runs locally, no AI cost") }}.</p>
 <div class="report-grid">
 {% for d, rows in daily %}
   <article>
-    <header><strong>{{ d.strftime('%A %d %b') }}</strong> <small class="muted">{{ rows|sum(attribute='forecast')|round|int }} portions</small></header>
+    <header><strong>{{ d.strftime('%A %d %b') }}</strong> <small class="muted">{{ rows|sum(attribute='forecast')|round|int }} {{ t("portions") }}</small></header>
     <table>
       {% for r in rows[:8] %}<tr><td>{{ r.item.name }}</td><td class="num">~{{ r.forecast|round|int }}</td>
         <td class="muted small-note" title="Same weekday, last {{ r.history|length }} weeks (oldest first)">{{ r.history|join(' · ') }}</td></tr>
-      {% else %}<tr><td><em>Not enough history yet. Forecasts start after a week of sales.</em></td></tr>{% endfor %}
+      {% else %}<tr><td><em>{{ t("Not enough history yet. Forecasts start after a week of sales") }}.</em></td></tr>{% endfor %}
     </table>
   </article>
 {% endfor %}
 </div>
-<h4>Ingredients to order for the next {{ days }} day{{ 's' if days > 1 }}</h4>
+<h4>{{ t("Ingredients to order for the next") }} {{ days }} {{ t("days") if days > 1 else t("day") }}</h4>
 <table class="striped">
-  <thead><tr><th>Ingredient</th><th class="num">Needed</th><th class="num">On hand</th><th class="num">Suggested order</th><th>Supplier</th><th class="num">Est. cost</th></tr></thead>
+  <thead><tr><th>{{ t("Ingredient") }}</th><th class="num">{{ t("Needed") }}</th><th class="num">{{ t("On hand") }}</th><th class="num">{{ t("Suggested order") }}</th><th>{{ t("Supplier") }}</th><th class="num">{{ t("Est. cost") }}</th></tr></thead>
   {% for n in needs %}
   <tr><td>{{ n.ingredient.name }}</td><td class="num">{{ qty(n.needed) }} {{ n.ingredient.unit }}</td>
       <td class="num {{ 'neg' if n.on_hand < n.needed }}">{{ qty(n.on_hand) }}</td>
       <td class="num"><strong>{{ qty(n.suggested) }} {{ n.ingredient.unit }}</strong></td>
       <td>{{ n.supplier.name if n.supplier else '—' }}</td><td class="num">{{ money(n.est_cost, False) }}</td></tr>
-  {% else %}<tr><td colspan="6"><em>Stock covers the forecast. Nothing to order.</em></td></tr>{% endfor %}
-  {% if needs %}<tr class="total"><td colspan="5">Estimated total</td><td class="num">{{ money(needs_total) }}</td></tr>{% endif %}
+  {% else %}<tr><td colspan="6"><em>{{ t("Stock covers the forecast. Nothing to order") }}.</em></td></tr>{% endfor %}
+  {% if needs %}<tr class="total"><td colspan="5">{{ t("Estimated total") }}</td><td class="num">{{ money(needs_total) }}</td></tr>{% endif %}
 </table>
 {% if needs %}
 <form method="post" action="/ai/forecast/purchase-orders">
   <input type="hidden" name="days" value="{{ days }}">
-  <button>Create draft purchase orders</button>
-  <small class="muted">One draft per supplier. Review quantities and prices before ordering.</small>
+  <button>{{ t("Create draft purchase orders") }}</button>
+  <small class="muted">{{ t("One draft per supplier. Review quantities and prices before ordering") }}.</small>
 </form>
 {% endif %}
 {% include "ai/_footer.html" %}
