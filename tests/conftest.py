@@ -37,3 +37,11 @@ def login(client, session, name_prefix, pin):
     r = client.post("/login", data={"user_id": user.id, "pin": pin}, follow_redirects=False)
     assert r.status_code == 303
     return user
+
+
+@pytest.fixture(autouse=True)
+def _reset_pin_lockouts():
+    from app.security import pin_throttle
+
+    pin_throttle.__init__()
+    yield

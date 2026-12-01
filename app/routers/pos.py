@@ -2,10 +2,12 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
+from .. import printing
+from ..config import settings
 from ..db import get_session
 from ..deps import MANAGERS, STAFF, active_branch, require_roles
 from ..models import (
-    Branch, Category, DiningTable, MenuItem, Modifier, Order, OrderStatus, OrderType, Payment, PaymentMethod, User,
+    Branch, Category, DiningTable, KitchenStatus, MenuItem, Modifier, Order, OrderStatus, OrderType, Payment, PaymentMethod, User,
 )
 from ..money import MoneyError, to_minor
 from ..services import orders as svc
@@ -139,10 +141,18 @@ def send(
 ):
     order = _order_or_404(session, order_id, branch)
     error = None
+    new_lines = [line for line in svc.lines(session, order) if line.kitchen_status == KitchenStatus.new]
     try:
         svc.send_to_kitchen(session, order)
     except POSError as exc:
         error = str(exc)
+    else:
+        if settings.kitchen_printer and new_lines:
+            table = session.get(DiningTable, order.table_id) if order.table_id else None
+            try:
+                printing.send(settings.kitchen_printer, printing.kitchen_ticket(order, new_lines, table, user.name))
+            except printing.PrinterError as exc:
+                error = f"Sent to the kitchen screen, but the kitchen printer failed: {exc}"
     return _ticket(request, session, order, error)
 
 
@@ -220,6 +230,23 @@ def receipt(
         {"user": user, "branch": branch, "order": order, "table": table, "lines": svc.lines(session, order),
          "payments": payments, "change": sum(p.change for p in payments)},
     )
+
+
+@router.post("/orders/{order_id}/print")
+def print_receipt(
+    request: Request, order_id: int, user: User = Depends(staff), branch: Branch = Depends(active_branch),
+    session: Session = Depends(get_session),
+):
+    order = _order_or_404(session, order_id, branch)
+    payments = session.exec(select(Payment).where(Payment.order_id == order.id).order_by(Payment.id)).all()
+    table = session.get(DiningTable, order.table_id) if order.table_id else None
+    try:
+        printing.send(settings.receipt_printer,
+                      printing.receipt(order, branch, svc.lines(session, order), payments, table, user.name))
+        flash(request, "Receipt printed", "success")
+    except printing.PrinterError as exc:
+        flash(request, str(exc), "error")
+    return RedirectResponse(f"/pos/orders/{order.id}/receipt", status_code=303)
 
 
 @router.post("/orders/{order_id}/void")
