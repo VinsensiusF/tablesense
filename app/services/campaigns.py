@@ -392,6 +392,12 @@ def validate(c: Campaign) -> None:
         raise POSError("Give the campaign a name")
     if (c.start_time is None) != (c.end_time is None):
         raise POSError("Set both a start and an end time, or neither for all day")
+    if c.start_time is not None and c.start_time == c.end_time:
+        raise POSError("Start and end time are the same; leave both empty for all day")
+    if c.code and not all(ch.isalnum() or ch in "-_" for ch in c.code):
+        raise POSError("Codes can only use letters, digits, - and _")
+    if c.min_spend < 0 or c.max_discount < 0 or c.max_uses < 0:
+        raise POSError("Minimum spend, cap and use limit can't be negative")
     if not c.days:
         raise POSError("Pick at least one day")
     if c.reward == RewardKind.percent_off and not 0 < c.value <= 100:

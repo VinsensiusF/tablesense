@@ -23,6 +23,7 @@ from ..models import (
     RecipeLine,
     StockMovement,
 )
+from ..money import round_half_up
 from ..timeutil import as_utc, day_bounds_utc, local, today
 from . import attendance
 
@@ -153,15 +154,18 @@ def summarize(session: Session, branch_ids: list[int], start: date, end: date, t
         s.top_items = sorted(items.values(), key=lambda r: -r["revenue"])[:top_n]
         s.recipe_coverage = covered / total_line_revenue * 100 if total_line_revenue else None
 
+    # Sum exact costs and round once: rounding every movement drifts by up to half a unit each.
+    cogs = waste = Decimal(0)
     for m in session.exec(select(StockMovement).where(
         StockMovement.branch_id.in_(branch_ids), StockMovement.created_at >= lo, StockMovement.created_at < hi,
         StockMovement.reason.in_([MovementReason.sale, MovementReason.waste]),
     )):
         cost = -Decimal(m.change) * Decimal(m.unit_cost)
         if m.reason == MovementReason.sale:
-            s.cogs += int(cost.to_integral_value())
+            cogs += cost
         else:
-            s.waste_cost += int(cost.to_integral_value())
+            waste += cost
+    s.cogs, s.waste_cost = round_half_up(cogs), round_half_up(waste)
 
     for bid in branch_ids:
         for row in attendance.report(session, bid, start, end):

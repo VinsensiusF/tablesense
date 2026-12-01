@@ -37,6 +37,17 @@ def balance(session: Session, order: Order) -> int:
     return order.total - paid_amount(session, order)
 
 
+MAX_QTY = 999  # per line; a typo like 10000 portions would wreck stock and reports
+
+
+def lock(session: Session, order: Order) -> Order:
+    """Re-read the order and hold its row until commit (SELECT ... FOR UPDATE on PostgreSQL),
+    so two tills, a double-tapped Pay button or a QRIS webhook racing its own status poll
+    can't both take the last balance. SQLite serialises writers on its own."""
+    session.refresh(order, with_for_update=True)
+    return order
+
+
 def _ensure_open(order: Order) -> None:
     if order.status != OrderStatus.open:
         raise POSError(f"Order #{order.id} is {order.status.value} and can't be changed")
@@ -93,6 +104,8 @@ def add_item(
         raise POSError(f"{item.name} is not available")
     if qty < 1:
         raise POSError("Quantity must be at least 1")
+    if qty > MAX_QTY:
+        raise POSError(f"Quantity can't be more than {MAX_QTY}")
     mods: list[Modifier] = []
     if modifier_ids:
         mods = list(
@@ -117,6 +130,8 @@ def add_item(
     ).first()
     if line and not campaigns.same_window(session, line.added_at):
         line = None  # e.g. ordered before happy hour started: keep it a separate line at its own price
+    if line and line.qty + qty > MAX_QTY:
+        raise POSError(f"Quantity can't be more than {MAX_QTY}")
     if line:
         line.qty += qty
     else:
@@ -144,6 +159,15 @@ def change_qty(session: Session, order: Order, line_id: int, delta: int, user: U
         raise POSError("Line not found")
     if paid_amount(session, order) and delta < 0:
         raise POSError("This bill already has payments; items can't be removed")
+    if delta > 0 and line.kitchen_status != KitchenStatus.new:
+        # The kitchen already has this line: bumping its qty would never reach them.
+        # Add the extra portions as a new, unsent line instead.
+        item = session.get(MenuItem, line.menu_item_id)
+        mods = [int(x) for x in line.modifier_ids.split(",") if x.strip().isdigit()]
+        add_item(session, order, item, mods, delta, line.note)
+        return
+    if delta > 0 and line.qty + delta > MAX_QTY:
+        raise POSError(f"Quantity can't be more than {MAX_QTY}")
     if delta < 0 and line.kitchen_status != KitchenStatus.new:
         # The kitchen already made (or is making) it: the classic way food leaves unpaid.
         _audit(session, order, AuditKind.removed_after_send, user, line.unit_price * min(-delta, line.qty), line.name)
@@ -192,14 +216,17 @@ def take_payment(
     tendered: int | None = None,
     tip: int = 0,
 ) -> Payment:
-    """Apply a (possibly partial) payment. Several payments = split bill."""
+    """Apply a (possibly partial) payment. Several payments = split bill.
+
+    A bill that discounts down to zero (comped, 100% promo) is closed with a zero payment."""
+    lock(session, order)
     _ensure_open(order)
     if shift is None or shift.closed_at is not None or shift.branch_id != order.branch_id:
         raise POSError("Open a cash shift before taking payments")
     if not lines(session, order):
         raise POSError("The bill is empty")
     due = balance(session, order)
-    if amount <= 0:
+    if amount < 0 or (amount == 0 and due > 0):
         raise POSError("Amount must be greater than zero")
     if amount > due:
         raise POSError("Amount is more than the remaining balance")
@@ -232,6 +259,7 @@ def take_payment(
 
 
 def void_order(session: Session, order: Order, reason: str, user: User | None = None) -> None:
+    lock(session, order)
     _ensure_open(order)
     if paid_amount(session, order):
         raise POSError("Orders with payments can't be voided")

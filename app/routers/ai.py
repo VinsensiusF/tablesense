@@ -15,7 +15,7 @@ from ..services import ai, forecast
 from ..services import inventory as inv
 from ..services import reports as rep
 from ..timeutil import today
-from ..web import flash, templates
+from ..web import back_to, flash, templates
 
 router = APIRouter(prefix="/ai")
 managers = require_roles(*MANAGERS)
@@ -175,7 +175,7 @@ def menu_set_price(request: Request, item_id: int, price: int = Form(...), user:
     session.commit()
     flash(request, f"{item.name}: {format_money(old)} → {format_money(price)}. Check the effect here in 2–4 weeks.",
           "success")
-    return RedirectResponse(request.headers.get("referer") or "/ai/menu", status_code=303)
+    return RedirectResponse(back_to(request, "/ai/menu"), status_code=303)
 
 
 @router.post("/menu/{item_id}/hide")
@@ -187,4 +187,4 @@ def menu_hide(request: Request, item_id: int, user: User = Depends(managers), se
     session.add(item)
     session.commit()
     flash(request, f"{item.name} is off the menu (turn it back on under Menu)", "success")
-    return RedirectResponse(request.headers.get("referer") or "/ai/menu", status_code=303)
+    return RedirectResponse(back_to(request, "/ai/menu"), status_code=303)

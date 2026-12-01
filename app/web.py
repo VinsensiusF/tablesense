@@ -24,6 +24,16 @@ from .timeutil import fmt, hm  # noqa: E402
 templates.env.globals.update(money=format_money, qty=format_qty, settings=settings, fmt=fmt, hm=hm)
 
 
+def back_to(request: Request, default: str) -> str:
+    """Where to send the user after a form post: the page they came from. Only the path of
+    the Referer is kept, so a link from another site can't turn this into an open redirect."""
+    from urllib.parse import urlsplit
+
+    ref = urlsplit(request.headers.get("referer") or "")
+    path = (ref.path or "") + (f"?{ref.query}" if ref.query else "")
+    return path if path.startswith("/") and not path.startswith("//") and "\\" not in path else default
+
+
 def flash(request: Request, message: str, kind: str = "info") -> None:
     request.session.setdefault("flash", []).append({"msg": message, "kind": kind})
 

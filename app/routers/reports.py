@@ -15,7 +15,7 @@ from ..services import campaigns, costing, loss
 from ..services import reports as rep
 from ..services.charts import column_chart
 from ..timeutil import today
-from ..web import flash, templates
+from ..web import back_to, flash, templates
 
 router = APIRouter(prefix="/reports")
 managers = require_roles(*MANAGERS)
@@ -144,7 +144,7 @@ def add_expense(request: Request, branch_id: int = Form(...), day: str = Form(..
         flash(request, "Expense recorded", "success")
     except (MoneyError, ValueError) as exc:
         flash(request, str(exc), "error")
-    return RedirectResponse(request.headers.get("referer") or "/reports/expenses", status_code=303)
+    return RedirectResponse(back_to(request, "/reports/expenses"), status_code=303)
 
 
 @router.post("/expenses/{expense_id}/delete")
@@ -155,7 +155,7 @@ def delete_expense(request: Request, expense_id: int, user: User = Depends(manag
         raise HTTPException(status_code=404)
     session.delete(e)
     session.commit()
-    return RedirectResponse(request.headers.get("referer") or "/reports/expenses", status_code=303)
+    return RedirectResponse(back_to(request, "/reports/expenses"), status_code=303)
 
 
 @router.get("/loss")

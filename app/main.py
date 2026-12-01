@@ -15,7 +15,7 @@ from .routers import admin, ai, attendance, auth, inventory, kitchen, pos, repor
 from .routers import guest as guest_router
 from .routers import sync as sync_router
 from .sync import SyncReadOnly
-from .web import BASE_DIR, flash
+from .web import BASE_DIR, back_to, flash
 
 log = logging.getLogger("tablesense.sync")
 
@@ -76,7 +76,7 @@ async def login_required(request: Request, exc: LoginRequired):
 async def read_only(request: Request, exc: SyncReadOnly):
     """Edits that belong to the other server (HQ vs branch) end up here from any route."""
     flash(request, str(exc), "error")
-    back = request.headers.get("referer") or "/"
+    back = back_to(request, "/")
     if request.headers.get("HX-Request"):
         return Response(status_code=200, headers={"HX-Redirect": back})
     return RedirectResponse(back, status_code=303)

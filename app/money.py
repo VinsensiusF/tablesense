@@ -13,6 +13,11 @@ class MoneyError(ValueError):
     pass
 
 
+# Money columns are 32-bit integers on PostgreSQL. Anything bigger is a typo (an extra
+# "000", or "1e12") and would otherwise crash the request with a database error.
+MAX_MINOR = 2_147_483_647
+
+
 def round_half_up(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
@@ -30,7 +35,12 @@ def to_minor(text: str | int | float, decimals: int | None = None) -> int:
         value = Decimal(raw)
     except InvalidOperation as exc:
         raise MoneyError(f"Invalid amount: {text!r}") from exc
-    return round_half_up(value.scaleb(decimals))
+    if not value.is_finite():
+        raise MoneyError(f"Invalid amount: {text!r}")
+    scaled = value.scaleb(decimals)
+    if abs(scaled) > MAX_MINOR:
+        raise MoneyError("Amount is too large")
+    return round_half_up(scaled)
 
 
 def format_money(minor: int | None, with_currency: bool = True) -> str:
