@@ -335,6 +335,9 @@ def _briefing_facts(session: Session, user: User, branch_ids: list[int], day: da
         "stock_variance_alerts_last_30_days": [
             f"{r['ingredient'].name}: {r['pct']:.1f}% unexplained ({_m(r['missing_value'])})"
             for r in variance.report(session, branch_ids, day - timedelta(days=29), day)["rows"] if r["alert"]][:5],
+        "menu_actions_last_30_days": [f"{r['item'].name} ({r['class']}): {r['action_text']}" for r in
+                                      forecast.menu_engineering(session, branch_ids, day - timedelta(days=29),
+                                                                day)["actions"][:3]],
         "dishes_over_food_cost_target": [
             f"{r['item'].name}: {r['pct']:.1f}% vs target {r['target']:.0f}%, suggested price {_m(r['suggested_price'])}"
             for r in costing.margin_alerts(session)[:5]],

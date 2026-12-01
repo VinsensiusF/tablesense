@@ -16,6 +16,9 @@
       <label>Amount to charge (lower it to split the bill)
         <input name="amount" value="{{ money(balance, False) }}" inputmode="decimal" required>
       </label>
+      <label>Tip (optional, shared with the team)
+        <input name="tip" inputmode="decimal" placeholder="0">
+      </label>
       <label>Cash tendered (cash only, optional)
         <input name="tendered" inputmode="decimal" placeholder="e.g. {{ money(balance, False) }}">
       </label>

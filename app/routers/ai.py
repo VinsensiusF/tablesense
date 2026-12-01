@@ -9,7 +9,8 @@ from sqlmodel import Session, select
 from ..config import settings
 from ..db import get_session
 from ..deps import MANAGERS, active_branch, require_roles
-from ..models import Branch, User
+from ..models import Branch, MenuItem, User
+from ..money import format_money
 from ..services import ai, forecast
 from ..services import inventory as inv
 from ..services import reports as rep
@@ -160,3 +161,30 @@ def menu_page(request: Request, period: str | None = None, start: str | None = N
                 "advice": forecast.CLASS_ADVICE, "period": period, "periods": rep.PERIODS, "branch_key": key,
                 "branches_all": _scope(session, user, "all")[0], "range_text": f"{d_start:%d %b} – {d_end:%d %b %Y}"})
     return templates.TemplateResponse(request, "ai/menu.html", ctx)
+
+
+@router.post("/menu/{item_id}/price")
+def menu_set_price(request: Request, item_id: int, price: int = Form(...), user: User = Depends(managers),
+                   session: Session = Depends(get_session)):
+    item = session.get(MenuItem, item_id)
+    if not item or price <= 0:
+        raise HTTPException(status_code=404)
+    old = item.price
+    item.price = price
+    session.add(item)
+    session.commit()
+    flash(request, f"{item.name}: {format_money(old)} → {format_money(price)}. Check the effect here in 2–4 weeks.",
+          "success")
+    return RedirectResponse(request.headers.get("referer") or "/ai/menu", status_code=303)
+
+
+@router.post("/menu/{item_id}/hide")
+def menu_hide(request: Request, item_id: int, user: User = Depends(managers), session: Session = Depends(get_session)):
+    item = session.get(MenuItem, item_id)
+    if not item:
+        raise HTTPException(status_code=404)
+    item.active = False
+    session.add(item)
+    session.commit()
+    flash(request, f"{item.name} is off the menu (turn it back on under Menu)", "success")
+    return RedirectResponse(request.headers.get("referer") or "/ai/menu", status_code=303)

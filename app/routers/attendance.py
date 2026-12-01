@@ -13,6 +13,7 @@ from ..models import Branch, ScheduledShift, TimeEntry, User
 from ..money import format_money
 from ..security import pin_error
 from ..services import attendance as att
+from ..services import gratuity
 from ..services.errors import POSError
 from ..timeutil import as_utc, fmt, hm, local, local_to_utc, today, week_start
 from ..web import flash, templates
@@ -181,6 +182,30 @@ def report_page(request: Request, start: str | None = None, end: str | None = No
         "totals": {"worked": sum(r.worked_minutes for r in rows), "cost": sum(r.labor_cost for r in rows),
                    "late": sum(r.late_count for r in rows), "absent": sum(r.absences for r in rows)},
     })
+
+
+@router.get("/attendance/tips")
+def tips_page(request: Request, start: str | None = None, end: str | None = None, user: User = Depends(managers),
+              branch: Branch = Depends(active_branch), session: Session = Depends(get_session)):
+    s, e = _period(start, end)
+    return templates.TemplateResponse(request, "attendance/tips.html", {
+        "user": user, "branch": branch, "start": s, "end": e, **gratuity.distribute(session, branch.id, s, e)})
+
+
+@router.get("/attendance/tips.csv")
+def tips_csv(start: str | None = None, end: str | None = None, user: User = Depends(managers),
+             branch: Branch = Depends(active_branch), session: Session = Depends(get_session)):
+    s, e = _period(start, end)
+    data = gratuity.distribute(session, branch.id, s, e)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["staff", "role", "hours_worked", "weight", "points", "amount"])
+    for r in data["shares"]:
+        w.writerow([r.user.name, r.user.role.value, round(r.hours, 2), r.weight, round(r.points, 2),
+                    format_money(r.amount, False)])
+    name = f"tips_{branch.name.replace(' ', '_')}_{s}_{e}.csv"
+    return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
+                             headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/attendance/report.csv")

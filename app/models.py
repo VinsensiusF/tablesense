@@ -168,6 +168,7 @@ class Payment(Synced, table=True):
     amount: int  # applied to the bill
     tendered: int = 0  # cash handed over
     change: int = 0
+    tip: int = 0  # paid on top of the bill, shared with staff (see services/gratuity.py)
     created_at: datetime = Field(default_factory=utcnow)
 
 

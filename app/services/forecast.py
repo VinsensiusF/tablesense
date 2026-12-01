@@ -16,7 +16,9 @@ from sqlmodel import Session, select
 
 from ..config import settings
 from ..models import Ingredient, MenuItem, Order, OrderItem, OrderStatus, Supplier
+from ..money import format_money
 from ..timeutil import day_bounds_utc, local
+from . import costing
 from . import inventory as inv
 
 
@@ -102,10 +104,12 @@ def menu_engineering(session: Session, branch_ids: list[int], start: date, end: 
         sold[item_id] += qty
 
     items = [i for i in session.exec(select(MenuItem).order_by(MenuItem.name)) if i.active or sold.get(i.id)]
+    costs = {r["item"].id: r for r in costing.dish_margins(session, only_active=False)}
     rows = []
     for i in items:
         has_recipe = bool(inv.recipe(session, menu_item_id=i.id))
-        cost = inv.portion_cost(session, i.id)
+        # Forward-looking decision, so use today's cost incl. the latest purchase price.
+        cost = costs[i.id]["cost"] if i.id in costs else inv.portion_cost(session, i.id)
         cm = _net_price(i.price) - cost
         rows.append({"item": i, "sold": sold.get(i.id, 0), "cost": cost, "margin": cm, "has_recipe": has_recipe,
                      "total_margin": cm * sold.get(i.id, 0)})
@@ -126,6 +130,54 @@ def menu_engineering(session: Session, branch_ids: list[int], start: date, end: 
         popular = r["sold"] >= pop_threshold
         profitable = r["margin"] >= margin_threshold
         r["class"] = ("star" if profitable else "plowhorse") if popular else ("puzzle" if profitable else "dog")
+    days = (end - start).days + 1
+    for r in rows:
+        _action(r, margin_threshold, pop_threshold, days, costs.get(r["item"].id))
     rows.sort(key=lambda r: -r["total_margin"])
     return {"rows": rows, "total_sold": total_sold, "popularity_threshold": math.ceil(pop_threshold),
-            "margin_threshold": margin_threshold}
+            "margin_threshold": margin_threshold,
+            "actions": sorted((r for r in rows if r.get("impact")), key=lambda r: -r["impact"])}
+
+
+MAX_RISE = Decimal("0.10")  # popular dishes: raise at most 10% at a time
+VOLUME_DROP = Decimal("0.05")  # assume a price rise loses 5% of orders (conservative)
+
+
+def _action(r: dict, margin_threshold, pop_threshold: float, days: int, cost_row: dict | None) -> None:
+    """A concrete next step with a number on it, per dish."""
+    r["action"], r["action_text"], r["new_price"], r["impact"] = None, "", None, 0
+    if not r.get("class"):
+        return
+    monthly = Decimal(r["sold"]) * 30 / days  # sold per 30 days
+    item = r["item"]
+    over_target = cost_row and cost_row["over_target"]
+    if r["class"] == "plowhorse" or (r["class"] == "star" and over_target):
+        needed = Decimal(costing.suggested_price(r["cost"], costing.target_pct(item))) if over_target else \
+            (r["cost"] + Decimal(margin_threshold)) * costing.tax_factor()
+        capped = min(needed, Decimal(item.price) * (1 + MAX_RISE))
+        step = max(1, settings.price_rounding)
+        new_price = int(math.ceil(capped / step) * step)
+        if new_price > item.price:
+            new_margin = costing.net_price(new_price) - r["cost"]
+            impact = monthly * (1 - VOLUME_DROP) * new_margin - monthly * r["margin"]
+            if impact > 0:
+                r.update(action="reprice", new_price=new_price, impact=int(impact),
+                         action_text=f"Raise to {format_money(new_price)}: about +{format_money(int(impact))} profit "
+                                     f"a month, even if 5% fewer are ordered.")
+                return
+    if r["class"] == "star":
+        r.update(action="keep", action_text="Keep it as is and give it the best spot on the menu.")
+    elif r["class"] == "puzzle":
+        extra = max(0, math.ceil(pop_threshold * 30 / days) - int(monthly))
+        impact = int(Decimal(extra) * r["margin"])
+        r.update(action="promote", impact=impact,
+                 action_text=f"Promote it (photo, top of the section, staff recommend). {extra} more a month "
+                             f"adds about {format_money(impact)} profit." if extra else "Promote it.")
+    elif r["class"] == "dog":
+        losing = r["margin"] <= 0
+        r.update(action="drop", impact=int(-r["total_margin"] * 30 / days) if losing else 0,
+                 action_text=("It loses money on every plate. Drop it or fix the recipe." if losing else
+                              f"Earns only {format_money(int(r['total_margin'] * 30 / days))} a month. Drop it or "
+                              "rework it to free up kitchen time and menu space."))
+    else:
+        r.update(action="reprice_or_cost", action_text="Popular but thin: lower the recipe cost or portion.")

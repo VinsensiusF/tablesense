@@ -34,8 +34,18 @@ def totals_by_method(session: Session, shift: Shift) -> dict[str, int]:
     return result
 
 
+def cash_tips(session: Session, shift: Shift) -> int:
+    return session.exec(select(func.coalesce(func.sum(Payment.tip), 0)).where(
+        Payment.shift_id == shift.id, Payment.method == PaymentMethod.cash)).one()
+
+
+def tips(session: Session, shift: Shift) -> int:
+    return session.exec(select(func.coalesce(func.sum(Payment.tip), 0)).where(Payment.shift_id == shift.id)).one()
+
+
 def expected_cash(session: Session, shift: Shift) -> int:
-    return shift.opening_float + totals_by_method(session, shift)["cash"]
+    """Float + cash sales + cash tips (tips stay in the drawer until they're paid out)."""
+    return shift.opening_float + totals_by_method(session, shift)["cash"] + cash_tips(session, shift)
 
 
 def summary(session: Session, shift: Shift) -> dict:
@@ -51,7 +61,8 @@ def summary(session: Session, shift: Shift) -> dict:
         "takings": sum(by_method.values()),
         "orders": paid_orders or 0,
         "open_orders": open_orders or 0,
-        "expected_cash": shift.opening_float + by_method["cash"],
+        "tips": tips(session, shift),
+        "expected_cash": expected_cash(session, shift),
     }
 
 

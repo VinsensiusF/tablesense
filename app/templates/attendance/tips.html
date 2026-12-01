@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set tab = 'tips' %}
+{% block title %}Tips &amp; service charge{% endblock %}
+{% block content %}
+{% include "attendance/_tabs.html" %}
+<h3>Tips &amp; service charge · {{ branch.name }}</h3>
+<form method="get" role="group">
+  <input type="date" name="start" value="{{ start }}"><input type="date" name="end" value="{{ end }}">
+  <button>Show</button>
+  <a role="button" class="outline" href="/attendance/tips.csv?start={{ start }}&end={{ end }}">Export CSV</a>
+</form>
+<div class="kpis">
+  <article><small>Service charge collected</small><strong>{{ money(pool.service_charge) }}</strong>
+    {% if pool.house_keeps %}<small class="muted">{{ money(pool.house_keeps) }} kept by the house</small>{% endif %}</article>
+  <article><small>Tips</small><strong>{{ money(pool.tips) }}</strong></article>
+  <article><small>To share with staff</small><strong>{{ money(pool.total) }}</strong></article>
+</div>
+<p class="muted">Shared by hours worked on the time clock (breaks excluded) × role weight
+  ({% for r, w in weights.items() %}{{ r }} {{ w }}{{ ', ' if not loop.last }}{% endfor %}). Owners don't take a share. Fix missing
+  clock-outs on the Attendance report first, because they change everyone's share.</p>
+<table class="striped">
+  <thead><tr><th>Staff</th><th>Role</th><th class="num">Hours</th><th class="num">Weight</th><th class="num">Share</th><th class="num">Amount</th></tr></thead>
+  {% for r in shares %}
+  <tr><td>{{ r.user.name }}</td><td>{{ r.user.role.value }}</td><td class="num">{{ r.hours|round(1) }}</td>
+    <td class="num">{{ r.weight }}</td><td class="num">{{ (r.points / total_points * 100)|round(1) }}%</td>
+    <td class="num"><strong>{{ money(r.amount) }}</strong></td></tr>
+  {% else %}<tr><td colspan="6"><em>No clocked hours in this period.</em></td></tr>{% endfor %}
+  {% if shares %}<tr class="total"><td colspan="5">Total paid out</td><td class="num">{{ money(shares|sum(attribute='amount')) }}</td></tr>{% endif %}
+</table>
+{% endblock %}

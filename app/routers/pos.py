@@ -194,6 +194,7 @@ def pay(
     method: PaymentMethod = Form(...),
     amount: str = Form(...),
     tendered: str = Form(""),
+    tip: str = Form(""),
     user: User = Depends(staff),
     branch: Branch = Depends(active_branch),
     session: Session = Depends(get_session),
@@ -203,6 +204,7 @@ def pay(
         payment = svc.take_payment(
             session, order, current_shift(session, branch.id), user, method,
             to_minor(amount), to_minor(tendered) if tendered.strip() else None,
+            to_minor(tip) if tip.strip() else 0,
         )
     except (POSError, MoneyError) as exc:
         flash(request, str(exc), "error")
