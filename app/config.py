@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     tax_rate: float = 0.10
     tax_inclusive: bool = False
     service_charge_rate: float = 0.0
+    # Network thermal printers (ESC/POS), as "host:port", e.g. "192.168.1.50:9100". Empty = browser printing.
+    receipt_printer: str = ""
+    kitchen_printer: str = ""
+    printer_width: int = 48  # characters per line: 48 for 80 mm paper, 32 for 58 mm
+    receipt_footer: str = "Terima kasih! Thank you!"
     # Deployment role. "hq": the central server (also fine for a single-site setup).
     # "node": a branch's on-site server that keeps selling during internet outages and
     # syncs with HQ. A node needs hq_url and the node_token generated on HQ's Staff page.

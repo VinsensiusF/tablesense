@@ -1,0 +1,19 @@
+# Branch on-site server (mini PC in the shop). SQLite is plenty for one branch and needs
+# no database server. Tablets open http://<mini-pc-ip>:8000 over the shop Wi-Fi.
+# Needs TS_HQ_URL and TS_NODE_TOKEN in .env (token from HQ's Sync page).
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      TS_MODE: node
+      TS_DATABASE_URL: sqlite:////data/tablesense.db
+      TS_HTTPS_ONLY: "false"  # local network only; don't expose this port to the internet
+    ports:
+      - "8000:8000"
+    volumes:
+      - nodedata:/data
+    restart: unless-stopped
+
+volumes:
+  nodedata:

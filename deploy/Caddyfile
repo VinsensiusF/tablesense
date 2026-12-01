@@ -1,0 +1,11 @@
+# Caddy gets and renews the HTTPS certificate for TS_DOMAIN by itself.
+{$TS_DOMAIN} {
+	encode gzip
+	reverse_proxy app:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+	}
+}

@@ -1,8 +1,8 @@
 # TableSense
 
-**An AI-powered point of sale for restaurants.** It covers table service, the kitchen display, cash shifts and multi-branch back-office, built with Python and designed to grow into inventory, staff attendance, financial reporting and AI insights.
+**An AI-powered point of sale for restaurants, built with Python.** It covers table service, the kitchen display, cash shifts, inventory with live dish margins, staff attendance, financial reporting with multi-branch KPIs and AI insights. Branches can run their own on-site server, so service continues through internet outages.
 
-> Status: **Phase 5 of 6.** Core sales, inventory, staff attendance, financial reporting with multi-branch KPIs, and AI insights are done.
+> Status: **all 6 roadmap phases done.**
 
 ![Financial dashboard](docs/dashboard.png)
 
@@ -16,7 +16,7 @@
 | **Payments** | Cash (with change), card, QR/e-wallet, transfer; split a bill across several payments |
 | **Tax & service** | Configurable tax (e.g. Indonesian PB1 on top, or EU VAT included in prices) and optional service charge |
 | **Cash shifts** | Open with a float, see takings by method, and close with a counted-cash variance (over/short) |
-| **Receipts** | 80 mm thermal-printer layout, printed from the browser |
+| **Receipts** | 80 mm thermal-printer layout, printed from the browser or straight to a network printer |
 | **Roles** | Owner, manager, cashier and kitchen with fast PIN login; manager-only discounts and voids |
 | **Multi-branch** | Branches with their own tables, staff, shifts and stock; the owner switches between them |
 
@@ -90,6 +90,8 @@
 | **How are margins kept current?** | *Inventory → Recipes & margins* shows each dish's average cost (stock on the shelf) and latest cost (last delivery price). A dish is judged on the higher of the two, so a spike shows the day it's received instead of weeks later. |
 | **What do I do about it?** | Dishes over target (`TS_TARGET_FOOD_COST_PCT`, default 33%, or a per-dish target) get a suggested price, rounded up to `TS_PRICE_ROUNDING` and including tax if your prices do, plus a one-click button to apply it. Alerts also appear on the dashboard and in the AI briefing. |
 
+![Recipes and margins](docs/margins.png)
+
 ### Offline branch servers
 
 Each branch can run its own TableSense server on a small PC in the shop (a used mini PC or a Raspberry Pi 5 is enough). Tills, kitchen screens and the clock-in kiosk talk to it over the shop Wi-Fi, so **an internet outage doesn't stop service**: orders, kitchen tickets, payments, stock and clock-ins all keep working. When the connection returns, everything syncs to HQ automatically.
@@ -111,6 +113,15 @@ Setup: on HQ open **Sync → Pair a server** for the branch and copy the token. 
 
 Limits: card terminals and QRIS need their own connection, so take cash or record those payments later during an outage. Expenses are entered on HQ. A branch without its own server works straight from HQ, as before; a service worker shows a clear "can't reach the server" page instead of a browser error.
 
+### Operations (Phase 6)
+
+| Area | What it does |
+|---|---|
+| **Kitchen and receipt printers** | Prints straight to network thermal printers (ESC/POS on port 9100: Epson TM, Xprinter, Rongta, etc.) with no driver or print dialog. Sending an order prints a big-type kitchen ticket with modifiers and notes. A printer that's off shows a warning but never blocks the order. |
+| **PIN lockout** | 5 wrong PINs lock that account for 5 minutes, then 10, 20, up to an hour. This applies to the login and to the clock-in kiosk. |
+| **Database migrations** | Alembic. The app applies pending migrations itself on start, so upgrading is just `git pull` plus a restart. A test fails if a model changes without a migration. |
+| **HTTPS and backups** | Caddy in `docker-compose.yml` gets and renews the certificate automatically. `scripts/backup.sh` takes a nightly `pg_dump` and keeps 14 days. |
+
 ## Architecture
 
 ```
@@ -131,6 +142,7 @@ Some of the design choices:
 - **Stock may go negative.** The till never refuses a sale because a count was off; a negative balance is the signal that a recount is due.
 - **Times are stored in UTC, and people see local time.** "Late" and "today" depend on the restaurant's clock, so every conversion goes through `app/timeutil.py`, and a branch in another timezone is a config change.
 - **Charts are inline SVG rendered on the server.** There's no chart library or JS bundle, so they work offline and print cleanly; the raw numbers are one click away in a table view.
+- **Branch servers sync through an outbox, with one writer per row** (see *Offline branch servers*). Many POS systems try to merge two-way edits; refusing them on the wrong side is simpler and can't corrupt data.
 - **Business rules live in `app/services/`** and are separate from HTTP, so they're easy to test and reuse for a future API or mobile app.
 
 ## Run locally
@@ -143,19 +155,29 @@ python -m app.seed --owner-pin 1234 --demo   # demo menu, stock, staff and 60 da
 uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000. Run the tests with `pytest`.
+Open http://localhost:8000. Run the tests with `pytest`. After changing `app/models.py`, run `alembic revision --autogenerate -m "what changed"`.
 
 ## Deploy (about €4–5 a month)
 
-Use a small VPS (e.g. Hetzner CX22) with Docker installed:
+**HQ (cloud):** use a small VPS (e.g. Hetzner CX22) with Docker, and point a domain at it.
 
 ```bash
-cp .env.example .env    # set TS_SECRET_KEY, TS_BUSINESS_NAME, POSTGRES_PASSWORD, TS_HTTPS_ONLY=true
-docker compose up -d --build
+cp .env.example .env    # set TS_SECRET_KEY, TS_BUSINESS_NAME, TS_DOMAIN, POSTGRES_PASSWORD
+docker compose up -d --build                     # PostgreSQL + TableSense + Caddy (HTTPS)
 docker compose exec app python -m app.seed --owner-pin <your-pin>
+crontab -e   # 30 3 * * * cd /opt/tablesense && ./scripts/backup.sh >> backups/backup.log 2>&1
 ```
 
-Put Caddy or Cloudflare Tunnel in front for HTTPS. Avoid free tiers that sleep, because a 30-second cold start at checkout isn't acceptable.
+Avoid free tiers that sleep, because a 30-second cold start at checkout isn't acceptable. Copy `backups/` off the server too (rclone to Google Drive or Backblaze B2 is free at this size).
+
+**Branch server (optional, for offline resilience):** any always-on PC in the shop with Docker. A used mini PC costs about Rp 1–1.5 jt one-off. Put it on a small UPS together with the router.
+
+```bash
+cp .env.example .env    # set TS_HQ_URL and TS_NODE_TOKEN (HQ → Sync → Pair a server)
+docker compose -f docker-compose.node.yml up -d --build
+```
+
+Give the mini PC a fixed IP on the router, and open `http://<that-ip>:8000` on the tablets. Printers go on the same network.
 
 ## Configuration
 
@@ -175,6 +197,8 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 | `TS_AI_MODEL` / `TS_AI_LANGUAGE` | `claude-haiku-5-5` / `Bahasa Indonesia` | `claude-haiku-5-5` / `Spanish` |
 | `TS_TARGET_FOOD_COST_PCT` | `33` | `30` |
 | `TS_PRICE_ROUNDING` (minor units) | `500` (Rp 500) | `10` (€0.10) |
+| `TS_RECEIPT_PRINTER` / `TS_KITCHEN_PRINTER` | `192.168.1.50:9100` (empty = browser print) | |
+| `TS_PRINTER_WIDTH` | `48` (80 mm) or `32` (58 mm) | |
 | `TS_MODE` | `hq` (cloud or single site) or `node` (branch server) | |
 | `TS_HQ_URL` / `TS_NODE_TOKEN` / `TS_SYNC_INTERVAL_SECONDS` | branch server only | `30` |
 
@@ -184,8 +208,10 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 2. ~~Inventory and logistics~~ ✅
 3. ~~Staff attendance~~ ✅
 4. ~~Finance and KPIs~~ ✅
-5. ~~AI insights~~ ✅
-6. **Extras:** ESC/POS direct printing, offline mode and Alembic migrations
+5. ~~AI insights~~ ✅ plus live costing and margins
+6. ~~Offline branch servers, printing, migrations, HTTPS and backups~~ ✅
+
+Ideas next: QRIS dynamic QR via a payment gateway, table-side QR ordering, and loyalty.
 
 ## License
 

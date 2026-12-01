@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/static/receipt.css">
 </head>
 <body>
+{% for f in pop_flashes(request) %}<p class="noprint c">{{ f.msg }}</p>{% endfor %}
 <div class="receipt">
   <h2>{{ settings.business_name }}</h2>
   <p class="c">{{ branch.name }}{% if branch.address %}<br>{{ branch.address }}{% endif %}</p>
@@ -29,8 +30,9 @@
     {% if change %}<tr><td>Change</td><td class="r">{{ money(change, False) }}</td></tr>{% endif %}
   </table>
   <hr>
-  <p class="c">{% if order.status.value == 'void' %}*** VOID ***{% else %}Terima kasih! Thank you!{% endif %}</p>
+  <p class="c">{% if order.status.value == 'void' %}*** VOID ***{% else %}{{ settings.receipt_footer }}{% endif %}</p>
 </div>
-<p class="noprint c"><button onclick="window.print()">Print</button> <a href="/pos">Back to floor</a></p>
+<p class="noprint c">{% if settings.receipt_printer %}<form method="post" action="/pos/orders/{{ order.id }}/print" style="display:inline"><button>Print receipt</button></form>
+  <button onclick="window.print()">Browser print</button>{% else %}<button onclick="window.print()">Print</button>{% endif %} <a href="/pos">Back to floor</a></p>
 </body>
 </html>

@@ -11,7 +11,7 @@ from ..db import get_session
 from ..deps import MANAGERS, active_branch, require_roles
 from ..models import Branch, ScheduledShift, TimeEntry, User
 from ..money import format_money
-from ..security import verify_pin
+from ..security import pin_error
 from ..services import attendance as att
 from ..services.errors import POSError
 from ..timeutil import as_utc, fmt, hm, local, local_to_utc, today, week_start
@@ -66,8 +66,8 @@ def clock_action(request: Request, user_id: int = Form(...), pin: str = Form(...
                  session: Session = Depends(get_session)):
     branch = _kiosk_branch(request, session)
     user = session.get(User, user_id)
-    if not user or not user.active or not verify_pin(pin, user.pin_hash):
-        flash(request, "Wrong PIN", "error")
+    if error := pin_error(user, pin):
+        flash(request, error, "error")
         return back("/clock")
     now_txt = fmt(datetime.now().astimezone(), "%H:%M")
     try:

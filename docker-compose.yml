@@ -1,3 +1,5 @@
+# HQ / cloud server: PostgreSQL + TableSense + Caddy (automatic HTTPS via Let's Encrypt).
+# Set TS_DOMAIN in .env to a domain whose DNS points at this server.
 services:
   db:
     image: postgres:16-alpine
@@ -18,12 +20,30 @@ services:
     env_file: .env
     environment:
       TS_DATABASE_URL: postgresql+psycopg://tablesense:${POSTGRES_PASSWORD:-change-me}@db:5432/tablesense
-    ports:
-      - "8000:8000"
+      TS_HTTPS_ONLY: "true"
+    expose:
+      - "8000"
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      TS_DOMAIN: ${TS_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 from ..db import get_session
 from ..deps import current_user
 from ..models import Branch, Role, User
-from ..security import verify_pin
+from ..security import pin_error
 from ..web import flash, templates
 
 router = APIRouter()
@@ -20,8 +20,8 @@ def login_page(request: Request, session: Session = Depends(get_session)):
 @router.post("/login")
 def login(request: Request, user_id: int = Form(...), pin: str = Form(...), session: Session = Depends(get_session)):
     user = session.get(User, user_id)
-    if not user or not user.active or not verify_pin(pin, user.pin_hash):
-        flash(request, "Wrong PIN", "error")
+    if error := pin_error(user, pin):
+        flash(request, error, "error")
         return RedirectResponse("/login", status_code=303)
     request.session.clear()
     request.session["uid"] = user.id
