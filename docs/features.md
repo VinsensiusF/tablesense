@@ -10,10 +10,11 @@
 | **Ordering** | Menu by category, modifiers with price add-ons, notes, and one-tap quantity changes (HTMX, no page reloads) |
 | **Kitchen display** | "Send to kitchen" pushes lines to a self-refreshing kitchen board; cooks mark items ready |
 | **Payments** | Cash (with change), card, QR/e-wallet, transfer; split a bill across several payments |
+| **Refunds** | Managers refund a paid bill with a reason. Each payment is reversed with its own method in today's shift, and the stock it used goes back (or, if the food was made, is booked as waste so the cost moves from COGS to waste). Shown on the receipt, the dashboard and in loss prevention |
 | **Tax & service** | Configurable tax (e.g. Indonesian PB1 on top, or EU VAT included in prices) and optional service charge |
 | **Cash shifts** | Open with a float, see takings by method, and close with a counted-cash variance (over/short) |
 | **Receipts** | 80 mm thermal-printer layout, printed from the browser or straight to a network printer |
-| **Roles** | Owner, manager, cashier and kitchen with fast PIN login; manager-only discounts and voids |
+| **Roles** | Owner, manager, cashier and kitchen with fast PIN login; manager-only discounts, voids and refunds |
 | **Multi-branch** | Branches with their own tables, staff, shifts and stock; the owner switches between them |
 
 ### Inventory (Phase 2)
@@ -100,7 +101,7 @@ Safeguards: codes are random and can be regenerated per table, a phone can send 
 
 | Area | What it does |
 |---|---|
-| **Loss prevention** (Reports) | Per cashier: voids, discounts, **items removed after the kitchen had them**, and cash over/short, each compared with the team's rate. Someone is flagged at 3+ events and 2× the team rate, or 2+ short shifts. Every event is logged with who did it and whose bill it was. |
+| **Loss prevention** (Reports) | Per cashier: voids, discounts, refunds, **items removed after the kitchen had them**, and cash over/short, each compared with the team's rate. Someone is flagged at 3+ events and 2× the team rate, or 2+ short shifts. Every event is logged with who did it and whose bill it was. |
 | **Stock variance** (Inventory) | Recipe usage vs what counts found, giving the unexplained loss in kg and rupiah per ingredient, separate from recorded waste. Flagged above 5%. |
 | **Menu engineering actions** (AI insights) | Each dish gets a next step with a number on it, such as "Raise to Rp 60.000: +Rp 220.000 profit a month even if 5% fewer are ordered". It also suggests what to promote and what to drop, with one-click apply. |
 | **Tips & service charge** (Attendance) | Pool = service charge × staff share + tips. It's split by clocked hours × role weight, in whole rupiah that add up exactly, with CSV export for payroll. |
@@ -137,7 +138,7 @@ Guests are messaged with **WhatsApp click-to-chat links** (`wa.me`): *Confirm on
 
 ### English and Bahasa Indonesia
 
-An **EN · ID** toggle in the header switches the language per device, so the kitchen tablet can run in Indonesian while the owner reads reports in English. Staff screens used during service (floor, order, payment, kitchen, clock-in, reservations) and the guest QR menu are translated; back-office reports are still English. The English text is the translation key (`app/i18n.py`), so an untranslated string simply shows in English, and adding a language is one dictionary. `TS_LANGUAGE` sets the default.
+An **EN · ID** toggle in the header switches the language per device, so the kitchen tablet can run in Indonesian while the owner reads reports in English. Every screen is translated: the till, kitchen, clock-in, reservations, guest QR menu and the whole back office (reports, inventory, attendance, campaigns, staff, AI and sync). A test fails if a template phrase has no Indonesian entry. The English text is the translation key (`app/i18n.py`), so an untranslated string simply shows in English, and adding a language is one dictionary. `TS_LANGUAGE` sets the default.
 
 | | |
 |---|---|
