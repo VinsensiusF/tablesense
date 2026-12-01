@@ -57,7 +57,8 @@ def open_table_order(session: Session, table_id: int) -> Order | None:
 
 
 def create_order(
-    session: Session, user: User, branch_id: int, order_type: OrderType, table_id: int | None = None, guests: int = 1
+    session: Session, user: User | None, branch_id: int, order_type: OrderType, table_id: int | None = None,
+    guests: int = 1, source: str = "pos",
 ) -> Order:
     if order_type == OrderType.dine_in:
         if table_id is None:
@@ -68,9 +69,10 @@ def create_order(
     order = Order(
         branch_id=branch_id,
         table_id=table_id if order_type == OrderType.dine_in else None,
-        user_id=user.id,
+        user_id=user.id if user else None,
         order_type=order_type,
         guests=max(guests, 1),
+        source=source,
     )
     session.add(order)
     session.commit()
@@ -207,7 +209,7 @@ def take_payment(
         tendered = amount + tip
 
     payment = Payment(
-        order_id=order.id, shift_id=shift.id, user_id=user.id, method=method,
+        order_id=order.id, shift_id=shift.id, user_id=user.id if user else None, method=method,
         amount=amount, tendered=tendered, change=change, tip=tip,
     )
     session.add(payment)

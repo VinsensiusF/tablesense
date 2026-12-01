@@ -3,7 +3,7 @@
 {% block content %}
 <div class="order-layout">
   <section class="menu">
-    <h3>{% if table %}Table {{ table.name }}{% else %}{{ order.order_type.value|capitalize }}{% endif %} · #{{ order.id }}</h3>
+    <h3>{% if table %}Table {{ table.name }}{% else %}{{ order.order_type.value|capitalize }}{% endif %} · #{{ order.id }}{% if order.source == "qr" %} <span class="badge-qr">📱 guest ordered</span>{% endif %}</h3>
     {% for c in categories %}
       {% set cat_items = items|selectattr('category_id', 'equalto', c.id)|list %}
       {% if cat_items %}

@@ -92,6 +92,25 @@
 
 ![Recipes and margins](docs/margins.png)
 
+### Guest QR ordering and QRIS
+
+Each table gets a QR code (*Tables → Print table QR codes*). Guests scan it, browse the menu on their phone, add modifiers and notes, and send the order. Staff see a 📱 badge on the floor, check the order and tap *Send to kitchen*, or set `TS_QR_AUTO_SEND=true` to skip that step. Guests can then pay the bill with QRIS. Behind it is a small provider interface (`app/payments.py`) with **Midtrans** and **Xendit** implementations plus a **mock** for testing. Payment is confirmed by the gateway's signed webhook *or* by polling its status API, so it also works on a branch server that the internet can't reach. Payments are recorded once, however many times the gateway reports them.
+
+Safeguards: codes are random and can be regenerated per table, a phone can send at most 3 orders a minute and 30 items each, and online payment only appears while a cash shift is open, so every payment lands in a shift.
+
+<img src="docs/guest-order.png" alt="Guest ordering on a phone" width="300">
+
+### Loss prevention, variance, menu actions and tips
+
+| Area | What it does |
+|---|---|
+| **Loss prevention** (Reports) | Per cashier: voids, discounts, **items removed after the kitchen had them**, and cash over/short, each compared with the team's rate. Someone is flagged at 3+ events and 2× the team rate, or 2+ short shifts. Every event is logged with who did it and whose bill it was. |
+| **Stock variance** (Inventory) | Recipe usage vs what counts found, giving the unexplained loss in kg and rupiah per ingredient, separate from recorded waste. Flagged above 5%. |
+| **Menu engineering actions** (AI insights) | Each dish gets a next step with a number on it, such as "Raise to Rp 60.000: +Rp 220.000 profit a month even if 5% fewer are ordered". It also suggests what to promote and what to drop, with one-click apply. |
+| **Tips & service charge** (Attendance) | Pool = service charge × staff share + tips. It's split by clocked hours × role weight, in whole rupiah that add up exactly, with CSV export for payroll. |
+
+![Loss prevention](docs/loss-prevention.png)
+
 ### Offline branch servers
 
 Each branch can run its own TableSense server on a small PC in the shop (a used mini PC or a Raspberry Pi 5 is enough). Tills, kitchen screens and the clock-in kiosk talk to it over the shop Wi-Fi, so **an internet outage doesn't stop service**: orders, kitchen tickets, payments, stock and clock-ins all keep working. When the connection returns, everything syncs to HQ automatically.
@@ -111,7 +130,7 @@ Each branch can run its own TableSense server on a small PC in the shop (a used 
 
 Setup: on HQ open **Sync → Pair a server** for the branch and copy the token. On the branch PC set `TS_MODE=node`, `TS_HQ_URL=https://your-hq` and `TS_NODE_TOKEN=<token>`, then start it with an empty database; it pulls everything it needs within seconds. Every page shows a banner while the branch is offline, with the number of changes waiting.
 
-Limits: card terminals and QRIS need their own connection, so take cash or record those payments later during an outage. Expenses are entered on HQ. A branch without its own server works straight from HQ, as before; a service worker shows a clear "can't reach the server" page instead of a browser error.
+Limits: card terminals and QRIS need their own connection, so take cash or record those payments later during an outage. Expenses are entered on HQ. A branch without its own server works straight from HQ, as before; a service worker shows a clear "can't reach the server" page instead of a browser error. For guest QR ordering at a branch with its own server, put the QR links on the shop guest Wi-Fi (`TS_PUBLIC_URL=http://<mini-pc-ip>:8000`) and the menu keeps working offline too; online payment still needs internet.
 
 ### Operations (Phase 6)
 
@@ -199,6 +218,9 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 | `TS_PRICE_ROUNDING` (minor units) | `500` (Rp 500) | `10` (€0.10) |
 | `TS_RECEIPT_PRINTER` / `TS_KITCHEN_PRINTER` | `192.168.1.50:9100` (empty = browser print) | |
 | `TS_PRINTER_WIDTH` | `48` (80 mm) or `32` (58 mm) | |
+| `TS_PAYMENT_PROVIDER` | empty (off), `mock`, `midtrans` or `xendit` | |
+| `TS_QR_AUTO_SEND` / `TS_PUBLIC_URL` | `false` / your HQ URL | |
+| `TS_SERVICE_CHARGE_STAFF_SHARE` / `TS_TIP_WEIGHTS` | `1.0` / `manager=1.5,cashier=1,kitchen=1` | |
 | `TS_MODE` | `hq` (cloud or single site) or `node` (branch server) | |
 | `TS_HQ_URL` / `TS_NODE_TOKEN` / `TS_SYNC_INTERVAL_SECONDS` | branch server only | `30` |
 
@@ -211,7 +233,7 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 5. ~~AI insights~~ ✅ plus live costing and margins
 6. ~~Offline branch servers, printing, migrations, HTTPS and backups~~ ✅
 
-Ideas next: QRIS dynamic QR via a payment gateway, table-side QR ordering, and loyalty.
+Batch 2 (done): loss prevention, stock variance, QR ordering with QRIS, menu engineering actions, tip sharing. Ideas next: delivery-app consolidation (GoFood/GrabFood/ShopeeFood) and WhatsApp loyalty.
 
 ## License
 

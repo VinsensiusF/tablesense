@@ -2,6 +2,11 @@
 {% block title %}Floor{% endblock %}
 {% block content %}
 {% if not shift %}<p class="flash error">No cash shift open. <a href="/shifts">Open a shift</a> before taking payments.</p>{% endif %}
+{% if guest_waiting %}
+<p class="flash info">📱 Guest QR order{{ 's' if guest_waiting|length > 1 }} to confirm:
+  {% for o in guest_waiting %}<a href="/pos/orders/{{ o.id }}">Table {{ table_names.get(o.table_id, '?') }}</a>{{ ', ' if not loop.last }}{% endfor %}.
+  Check it, then tap “Send to kitchen”.</p>
+{% endif %}
 <div class="floor-head">
   <h3>Tables</h3>
   <form method="post" action="/pos/orders" class="inline">
@@ -21,7 +26,7 @@
       <input type="hidden" name="table_id" value="{{ t.id }}">
       <button class="tile {{ 'busy' if o else 'free' }}">
         <strong>{{ t.name }}</strong>
-        <small>{% if o %}#{{ o.id }} · {{ money(o.total) }}{% else %}{{ t.seats }} seats · free{% endif %}</small>
+        <small>{% if o %}{% if o.id in waiting_ids %}<span class="badge-qr">📱 new</span> {% endif %}#{{ o.id }} · {{ money(o.total) }}{% else %}{{ t.seats }} seats · free{% endif %}</small>
       </button>
     </form>
   {% else %}

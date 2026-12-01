@@ -1,0 +1,7 @@
+{% if intent.status == 'paid' %}
+  <p class="flash success">Paid. Thank you! <a href="/t/{{ token }}">Back to the menu</a></p>
+{% elif intent.status == 'pending' %}
+  <p class="muted" aria-live="polite">Waiting for your payment…</p>
+{% else %}
+  <p class="flash error">This QR has {{ intent.status }}. <a href="/t/{{ token }}">Try again</a> or pay at the cashier.</p>
+{% endif %}

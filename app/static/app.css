@@ -106,3 +106,13 @@ mark.cls.star { background: #e8f7ee; } mark.cls.plowhorse { background: #fff4e0;
 .sync-banner.warn { background: #fef3c7; }
 .sync-banner.info { background: #e0f2fe; }
 .sync-banner a { color: #374151; text-decoration: none; }
+
+/* guest (table QR) pages */
+body.guest main { max-width: 40rem; }
+.guest-head { padding: .75rem 1rem; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; }
+details.dish { border-bottom: 1px solid #f1f5f9; padding: .4rem 0; margin: 0; }
+details.dish summary { display: flex; justify-content: space-between; gap: 1rem; }
+details.dish summary::after { display: none; }
+.qr svg { width: min(18rem, 80vw); height: auto; }
+.c { text-align: center; }
+.badge-qr { background: #e0f2fe; color: #075985; border-radius: .3rem; padding: 0 .35rem; font-size: .75rem; }

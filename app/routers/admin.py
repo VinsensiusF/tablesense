@@ -87,6 +87,41 @@ def tables(request: Request, user: User = Depends(managers), branch: Branch = De
     return templates.TemplateResponse(request, "admin/tables.html", {"user": user, "branch": branch, "tables": rows})
 
 
+def _public_base(request: Request) -> str:
+    from ..config import settings
+
+    return (settings.public_url or str(request.base_url)).rstrip("/")
+
+
+@router.get("/tables/qr")
+def table_qr(request: Request, user: User = Depends(managers), branch: Branch = Depends(active_branch),
+             session: Session = Depends(get_session)):
+    import segno
+
+    base = _public_base(request)
+    cards = []
+    for t in session.exec(select(DiningTable).where(DiningTable.branch_id == branch.id).order_by(DiningTable.id)):
+        if not t.qr_token:
+            continue
+        url = f"{base}/t/{t.qr_token}"
+        cards.append({"table": t, "url": url, "svg": segno.make(url, error="m").svg_inline(scale=5, border=2)})
+    return templates.TemplateResponse(request, "admin/table_qr.html", {"user": user, "branch": branch, "cards": cards})
+
+
+@router.post("/tables/{table_id}/new-qr")
+def new_qr(request: Request, table_id: int, user: User = Depends(managers), session: Session = Depends(get_session)):
+    from ..models import new_qr_token
+
+    t = session.get(DiningTable, table_id)
+    if not t:
+        raise HTTPException(status_code=404)
+    t.qr_token = new_qr_token()
+    session.add(t)
+    session.commit()
+    flash(request, f"New QR code for {t.name}. Print it again; the old one no longer works.", "success")
+    return back("/admin/tables")
+
+
 @router.post("/tables")
 def add_table(request: Request, name: str = Form(...), seats: int = Form(4), user: User = Depends(managers),
               branch: Branch = Depends(active_branch), session: Session = Depends(get_session)):

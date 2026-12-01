@@ -47,12 +47,16 @@ def floor(
     ).all()
     by_table = {o.table_id: o for o in open_orders if o.table_id}
     other = [o for o in open_orders if not o.table_id]
+    guest_waiting = [o for o in open_orders if o.source == "qr" and any(
+        line.kitchen_status == KitchenStatus.new for line in svc.lines(session, o))]
+    table_names = {t.id: t.name for t in tables}
     branches = session.exec(select(Branch).where(Branch.active)).all()
     return templates.TemplateResponse(
         request,
         "pos/floor.html",
         {"user": user, "branch": branch, "branches": branches, "tables": tables, "by_table": by_table,
-         "other_orders": other, "shift": current_shift(session, branch.id)},
+         "other_orders": other, "shift": current_shift(session, branch.id), "guest_waiting": guest_waiting,
+         "waiting_ids": {o.id for o in guest_waiting}, "table_names": table_names},
     )
 
 
