@@ -109,6 +109,23 @@ ID_BACK_OFFICE = {
     "The food was made and can't be resold (book it as waste)":
         "Makanan sudah dibuat dan tidak bisa dijual lagi (catat sebagai terbuang)",
     "Refunds": "Refund", "refunded bill(s": "tagihan direfund (", "given back": "dikembalikan",
+    "QRIS paid online goes back to the guest automatically; card payments must be voided on the EDC terminal.":
+        "QRIS yang dibayar online dikembalikan ke tamu secara otomatis; pembayaran kartu harus dibatalkan di mesin EDC.",
+    "Order #{id} refunded. Below: what went back automatically and what to return by hand.":
+        "Pesanan #{id} direfund. Di bawah: yang sudah kembali otomatis dan yang harus dikembalikan manual.",
+    "Money back to the guest": "Uang kembali ke tamu", "refunded automatically": "direfund otomatis",
+    "sent, the provider is processing it": "terkirim, sedang diproses penyedia pembayaran",
+    "waiting to be sent (no connection to the provider yet). It retries by itself.":
+        "menunggu dikirim (belum terhubung ke penyedia pembayaran). Akan dicoba ulang otomatis.",
+    "the provider refused it. Return it from the provider's dashboard or by bank transfer.":
+        "ditolak penyedia pembayaran. Kembalikan lewat dashboard penyedia atau transfer bank.",
+    "I returned it by hand": "Sudah saya kembalikan manual",
+    "cash: give it from the drawer.": "tunai: berikan dari laci kas.",
+    "card: void or refund it on the bank's EDC terminal. The terminal isn't connected to TableSense, so this isn't automatic.":
+        "kartu: batalkan atau refund di mesin EDC bank. Mesin EDC tidak terhubung ke TableSense, jadi ini tidak otomatis.",
+    "QR paid at the counter: return it by bank transfer or e-wallet, or from your QRIS provider's app.":
+        "QR dibayar di kasir: kembalikan lewat transfer bank atau e-wallet, atau dari aplikasi penyedia QRIS Anda.",
+    "bank transfer: send it back by transfer.": "transfer bank: kembalikan lewat transfer.",
     # shifts
     "Cash shift": "Shift kasir", "Open since": "Dibuka sejak", "Opening float": "Modal awal",
     "Opening float (cash in drawer)": "Modal awal (uang di laci)", "Open shift": "Buka shift",

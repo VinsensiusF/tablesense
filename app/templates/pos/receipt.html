@@ -34,11 +34,36 @@
   <hr>
   <p class="c">{% if order.status.value == 'void' %}*** VOID ***{% elif order.status.value == 'refunded' %}*** {{ t("REFUNDED") }} ***<br>{{ fmt(order.refunded_at, '%Y-%m-%d %H:%M') }} · {{ order.refund_reason }}{% else %}{{ settings.receipt_footer }}{% endif %}</p>
 </div>
+{% if order.status.value == 'refunded' and (provider_refunds or manual_refunds) %}
+<section class="noprint money-back">
+  <h3>{{ t("Money back to the guest") }}</h3>
+  <ul>
+    {% for r in provider_refunds %}
+    <li class="rf-{{ r.status }}"><b>{{ money(r.amount) }}</b> QRIS · {{ r.provider|capitalize }}:
+      {% if r.status == 'succeeded' %}{{ t("refunded automatically") }} ✓
+      {% elif r.status == 'sent' %}{{ t("sent, the provider is processing it") }}
+      {% elif r.status == 'queued' %}{{ t("waiting to be sent (no connection to the provider yet). It retries by itself.") }}
+      {% else %}{{ t("the provider refused it. Return it from the provider's dashboard or by bank transfer.") }}{% endif %}
+      {% if r.error %}<br><small>{{ r.error }}</small>{% endif %}
+      {% if r.status in ('queued', 'failed') and user.role.value in ('owner', 'manager') %}
+      <form method="post" action="/pos/orders/{{ order.id }}/refunds/{{ r.id }}/retry" style="display:inline"><button>{{ t("Try again") }}</button></form>
+      <form method="post" action="/pos/orders/{{ order.id }}/refunds/{{ r.id }}/done" style="display:inline"><button>{{ t("I returned it by hand") }}</button></form>
+      {% endif %}
+    </li>
+    {% endfor %}
+    {% if manual_refunds.cash %}<li><b>{{ money(manual_refunds.cash) }}</b> {{ t("cash: give it from the drawer.") }}</li>{% endif %}
+    {% if manual_refunds.card %}<li class="rf-manual"><b>{{ money(manual_refunds.card) }}</b> {{ t("card: void or refund it on the bank's EDC terminal. The terminal isn't connected to TableSense, so this isn't automatic.") }}</li>{% endif %}
+    {% if manual_refunds.qr %}<li class="rf-manual"><b>{{ money(manual_refunds.qr) }}</b> {{ t("QR paid at the counter: return it by bank transfer or e-wallet, or from your QRIS provider's app.") }}</li>{% endif %}
+    {% if manual_refunds.transfer %}<li class="rf-manual"><b>{{ money(manual_refunds.transfer) }}</b> {{ t("bank transfer: send it back by transfer.") }}</li>{% endif %}
+  </ul>
+</section>
+{% endif %}
 {% if order.status.value == 'paid' and user.role.value in ('owner', 'manager') %}
 <details class="noprint refund">
   <summary>{{ t("Refund this bill") }}</summary>
   <form method="post" action="/pos/orders/{{ order.id }}/refund">
-    <p>{{ t("Gives back") }} {{ money(order.total) }}. {{ t("Each payment is reversed in today's shift with the same method.") }}</p>
+    <p>{{ t("Gives back") }} {{ money(order.total) }}. {{ t("Each payment is reversed in today's shift with the same method.") }}
+       {{ t("QRIS paid online goes back to the guest automatically; card payments must be voided on the EDC terminal.") }}</p>
     <label>{{ t("Reason") }}<input name="reason" required placeholder="{{ t('e.g. cold food, wrong order') }}"></label>
     <label><input type="checkbox" name="food_wasted" checked> {{ t("The food was made and can't be resold (book it as waste)") }}</label>
     <button>{{ t("Refund") }} {{ money(order.total) }}</button>

@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     midtrans_production: bool = False
     xendit_secret_key: str = ""
     xendit_callback_token: str = ""
+    # Refunds of online QRIS payments go back through the provider automatically; ones that
+    # couldn't be sent (internet or provider down) are retried this often.
+    refund_retry_seconds: int = 60
     # Network thermal printers (ESC/POS), as "host:port", e.g. "192.168.1.50:9100". Empty = browser printing.
     receipt_printer: str = ""
     kitchen_printer: str = ""

@@ -118,7 +118,7 @@ pip install -r requirements-e2e.txt && python -m playwright install chromium
 pytest e2e --browser chromium  # end-to-end, in a real browser
 ```
 
-125 tests cover money and tax maths, order flow, stock deduction, costing, attendance, reports, sync (including idempotent re-push, read-only guards and id translation), migrations, PIN throttling, printing, loss rules, tips, guest ordering, campaign rewards and time windows, promo codes, reservations, WhatsApp links and the language toggle, plus edge cases such as comped bills, double payments, cross-branch permissions, overlapping attendance corrections, refunds and the one-open-bill-per-table guard.
+135 tests cover money and tax maths, order flow, stock deduction, costing, attendance, reports, sync (including idempotent re-push, read-only guards and id translation), migrations, PIN throttling, printing, loss rules, tips, guest ordering, campaign rewards and time windows, promo codes, reservations, WhatsApp links and the language toggle, plus edge cases such as comped bills, double payments, cross-branch permissions, overlapping attendance corrections, refunds (including automatic QRIS refunds through the provider, queued and retried offline) and the one-open-bill-per-table guard.
 
 The end-to-end suite starts a real server on a fresh, migrated database with the demo restaurant and drives it with Playwright: login and PIN errors, a dine-in order through the kitchen screen to a split card/cash payment, manager discount, void and refund, comped bills, promo codes, guest QR ordering paid with (mock) QRIS, reservations with double-booking, the clock station, the language toggle and role permissions. CI runs lint, tests and the browser suite on every push.
 

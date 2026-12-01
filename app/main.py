@@ -40,15 +40,37 @@ async def _sync_loop() -> None:
         await asyncio.sleep(max(5, settings.sync_interval_seconds))
 
 
+def _refund_round() -> int:
+    from sqlmodel import Session
+
+    from .db import engine
+    from .services import refunds
+
+    with Session(engine) as session:
+        return refunds.send_queued(session)
+
+
+async def _refund_loop() -> None:
+    """Send online refunds that are waiting for the internet or the provider to come back."""
+    while True:
+        await asyncio.sleep(max(10, settings.refund_retry_seconds))
+        try:
+            await run_in_threadpool(_refund_round)
+        except Exception:
+            log.exception("refund retry round failed, will try again")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if settings.secret_key == "dev-only-change-me" and not settings.database_url.startswith("sqlite"):
         # The key signs login sessions; a known key would let anyone forge an owner login.
         raise RuntimeError("Set TS_SECRET_KEY to a long random string before running in production.")
     init_db()
-    task = asyncio.create_task(_sync_loop()) if settings.mode == "node" else None
+    tasks = [asyncio.create_task(_refund_loop())]
+    if settings.mode == "node":
+        tasks.append(asyncio.create_task(_sync_loop()))
     yield
-    if task:
+    for task in tasks:
         task.cancel()
 
 

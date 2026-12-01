@@ -11,6 +11,7 @@
 | **Kitchen display** | "Send to kitchen" pushes lines to a self-refreshing kitchen board; cooks mark items ready |
 | **Payments** | Cash (with change), card, QR/e-wallet, transfer; split a bill across several payments |
 | **Refunds** | Managers refund a paid bill with a reason. Each payment is reversed with its own method in today's shift, and the stock it used goes back (or, if the food was made, is booked as waste so the cost moves from COGS to waste). Shown on the receipt, the dashboard and in loss prevention |
+| **Automatic QRIS refunds** | QRIS paid online through Midtrans or Xendit goes back to the guest through the same provider, with an idempotency key so a retry can't pay twice. Without internet the refund waits in a queue and is retried every minute (`TS_REFUND_RETRY_SECONDS`). A refused refund (e.g. past the provider's refund window) is flagged on the receipt with *Try again* and *I returned it by hand*. Card payments on a bank EDC terminal can't be automated, so the receipt tells the manager exactly what to void there, plus cash from the drawer and counter-QR to return by transfer |
 | **Tax & service** | Configurable tax (e.g. Indonesian PB1 on top, or EU VAT included in prices) and optional service charge |
 | **Cash shifts** | Open with a float, see takings by method, and close with a counted-cash variance (over/short) |
 | **Receipts** | 80 mm thermal-printer layout, printed from the browser or straight to a network printer |

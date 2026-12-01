@@ -215,6 +215,31 @@ class PaymentIntent(Synced, table=True):
     paid_at: datetime | None = None
 
 
+
+class ProviderRefund(Synced, table=True):
+    """Money sent back to a guest through the payment provider that took it (QRIS online).
+
+    Created in the same transaction as the bill's refund, then sent to the provider. Like an
+    outbox entry, it survives a crash or an internet outage and is retried until the provider
+    answers. refund_key is our idempotency key: the provider treats a repeat as the same refund.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: int = Field(foreign_key="order.id", index=True)
+    intent_id: int = Field(foreign_key="paymentintent.id", index=True)
+    provider: str
+    refund_key: str = Field(unique=True, max_length=64)
+    amount: int
+    reason: str = ""
+    status: str = "queued"  # queued (to send or retry), sent (provider processing), succeeded, failed
+    provider_ref: str = ""
+    error: str = ""
+    attempts: int = 0
+    user_id: int | None = Field(default=None, foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)
+    last_attempt_at: datetime | None = None
+    completed_at: datetime | None = None
+
 # ---------------------------------------------------------------- inventory
 #
 # Stock is a ledger: every change (sale, purchase, waste, count, transfer) is a

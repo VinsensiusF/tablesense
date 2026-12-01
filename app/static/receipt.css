@@ -9,3 +9,7 @@ hr { border: 0; border-top: 1px dashed #000; }
 .refund { width: 72mm; margin: 12px auto; padding: 8px; border: 1px solid #c00; }
 .refund label { display: block; margin: 6px 0; } .refund input[name=reason] { width: 100%; box-sizing: border-box; }
 .refund summary { cursor: pointer; color: #c00; font-weight: 700; }
+.money-back { width: 72mm; margin: 12px auto; padding: 8px; border: 1px solid #333; }
+.money-back h3 { margin: 0 0 6px; font-size: 13px; } .money-back ul { margin: 0; padding-left: 16px; }
+.money-back li { margin: 4px 0; } .rf-succeeded { color: #060; } .rf-failed, .rf-manual { color: #c00; }
+.money-back form button { font: inherit; font-size: 11px; margin-top: 2px; }
