@@ -272,3 +272,31 @@ def test_back_office_is_for_managers_only(page: Page, browser: Browser, app_url)
         r = owner.goto(f"{app_url}{path}")
         assert r.status == 200, path
     owner.context.close()
+
+
+def test_manager_refunds_a_paid_bill(page: Page, browser: Browser, app_url):
+    login(page, app_url, "Budi")
+    ensure_shift(page, app_url)
+    order_id = open_table(page, app_url, "T7")
+    add_dish(page, "Tahu Crispy")  # 20.000 + 10% = 22.000
+    page.goto(f"{app_url}/pos/orders/{order_id}/pay")
+    page.get_by_role("button", name="Take payment").click()
+    expect(page).to_have_url(re.compile(r"/receipt$"))
+    expect(page.get_by_text("Refund this bill")).to_have_count(0)  # cashiers can't
+
+    mgr = browser.new_context().new_page()
+    login(mgr, app_url, "Rina")
+    mgr.goto(f"{app_url}/pos/orders/{order_id}/receipt")
+    mgr.get_by_text("Refund this bill").click()
+    mgr.fill("input[name=reason]", "Too salty")
+    mgr.get_by_role("button", name=re.compile("Refund Rp 22.000")).click()
+    expect(mgr.get_by_text(re.compile(f"Order #{order_id} refunded"))).to_be_visible()
+    expect(mgr.locator(".receipt")).to_contain_text("REFUNDED")
+    expect(mgr.locator(".receipt")).to_contain_text("Too salty")
+    expect(mgr.locator(".receipt")).to_contain_text("-22.000")
+    expect(mgr.get_by_text("Refund this bill")).to_have_count(0)  # only once
+
+    mgr.goto(f"{app_url}/reports/loss?period=today")
+    expect(mgr.locator("table").last).to_contain_text("Refund")
+    expect(mgr.locator("table").last).to_contain_text("Too salty")
+    mgr.context.close()
