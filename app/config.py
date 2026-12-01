@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     tax_rate: float = 0.10
     tax_inclusive: bool = False
     service_charge_rate: float = 0.0
+    # Deployment role. "hq": the central server (also fine for a single-site setup).
+    # "node": a branch's on-site server that keeps selling during internet outages and
+    # syncs with HQ. A node needs hq_url and the node_token generated on HQ's Staff page.
+    mode: str = "hq"
+    hq_url: str = ""
+    node_token: str = ""
+    sync_interval_seconds: int = 30
     # Margin alerts: a dish is flagged when its ingredient cost exceeds this % of its net price.
     target_food_cost_pct: float = 33.0
     # Suggested prices round up to this step, in minor units (IDR 500; use 10 for EUR 0.10).

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Sync{% endblock %}
+{% block content %}
+{% if role == 'node' %}
+<h3>Branch server sync</h3>
+{% if not configured %}
+<p class="flash error">Not connected to HQ yet. Set <code>TS_HQ_URL</code> and <code>TS_NODE_TOKEN</code>, then restart.</p>
+{% endif %}
+<div class="kpis">
+  <article><small>Connection to HQ</small><strong class="{{ '' if online else 'neg' }}">{{ 'Online' if online else 'Offline' }}</strong>
+    <small class="muted">{{ 'last sync ' ~ fmt(state.last_pull_at, '%d %b %H:%M') if state and state.last_pull_at else 'never synced' }}</small></article>
+  <article><small>Waiting to send</small><strong>{{ pending }}</strong>
+    <small class="muted">{{ 'oldest from ' ~ fmt(oldest_pending, '%d %b %H:%M') if oldest_pending else 'all sent' }}</small></article>
+  <article><small>Rejected by HQ</small><strong class="{{ 'neg' if parked }}">{{ parked|length }}</strong></article>
+</div>
+<p class="muted">Sales, kitchen tickets, payments and clock-ins are saved on this server first, so service continues during an
+  internet outage. Changes are sent to HQ every {{ settings.sync_interval_seconds }} seconds once the connection is back; nothing is
+  sent twice. Card terminals and QRIS need their own connection; take cash or record them later if those are down.</p>
+{% if state and state.last_error %}<p class="flash error">Last attempt {{ fmt(state.last_attempt_at, '%H:%M:%S') }}: {{ state.last_error }}</p>{% endif %}
+<form method="post" action="/sync/now"><button>Sync now</button></form>
+{% if parked %}
+<h4>Rejected changes</h4>
+<p class="muted">These were refused by HQ and are kept here; nothing else is blocked by them.</p>
+<table><thead><tr><th>When</th><th>What</th><th>Reason</th></tr></thead>
+{% for p in parked %}<tr><td>{{ fmt(p.created_at, '%d %b %H:%M') }}</td><td>{{ p.table_name }}</td><td>{{ p.error }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% else %}
+<h3>Branch servers</h3>
+<p class="muted">A branch can run its own server on a small PC in the shop, so tills keep working without internet.
+  Generate a token here, put it in the branch server's <code>TS_NODE_TOKEN</code>, and set <code>TS_MODE=node</code> and
+  <code>TS_HQ_URL</code>. While paired, that branch's sales, stock and attendance are recorded only on its own server.</p>
+<table>
+  <thead><tr><th>Branch</th><th>On-site server</th><th></th></tr></thead>
+  {% for b in branches %}
+  <tr><td>{{ b.name }}</td><td>{{ 'Paired' if b.node_token_hash else 'None (runs from HQ)' }}</td>
+    <td>{% if user.role.value == 'owner' %}
+      <form method="post" action="/sync/branches/{{ b.id }}/pair" style="display:inline;margin:0"><button class="small outline">{{ 'New token' if b.node_token_hash else 'Pair a server' }}</button></form>
+      {% if b.node_token_hash %}<form method="post" action="/sync/branches/{{ b.id }}/unpair" style="display:inline;margin:0"><button class="small outline secondary">Unpair</button></form>{% endif %}
+    {% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

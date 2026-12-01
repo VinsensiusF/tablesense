@@ -2,12 +2,24 @@
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 from enum import Enum
+from uuid import uuid4
 
 from sqlmodel import Field, SQLModel
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def new_uuid() -> str:
+    return uuid4().hex
+
+
+class Synced(SQLModel):
+    """Rows that travel between a branch's on-site server and HQ. Integer ids are local
+    to each database; the uuid is the shared identity (see app/sync.py)."""
+
+    uuid: str = Field(default_factory=new_uuid, unique=True, index=True, max_length=32)
 
 
 class Role(str, Enum):
@@ -42,14 +54,17 @@ class PaymentMethod(str, Enum):
     transfer = "transfer"
 
 
-class Branch(SQLModel, table=True):
+class Branch(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     address: str = ""
     active: bool = True
+    # Set when the branch runs its own on-site server (TS_MODE=node). HQ then treats the
+    # branch's sales, stock and attendance as read-only: the branch server is their only writer.
+    node_token_hash: str | None = None
 
 
-class User(SQLModel, table=True):
+class User(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     role: Role
@@ -60,13 +75,13 @@ class User(SQLModel, table=True):
     active: bool = True
 
 
-class Category(SQLModel, table=True):
+class Category(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     sort_order: int = 0
 
 
-class MenuItem(SQLModel, table=True):
+class MenuItem(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     category_id: int = Field(foreign_key="category.id")
@@ -76,7 +91,7 @@ class MenuItem(SQLModel, table=True):
     target_food_cost_pct: float | None = None
 
 
-class Modifier(SQLModel, table=True):
+class Modifier(Synced, table=True):
     """An add-on for a menu item, e.g. 'Extra cheese' (+1.00) or 'No onion' (0)."""
 
     id: int | None = Field(default=None, primary_key=True)
@@ -85,14 +100,14 @@ class Modifier(SQLModel, table=True):
     price_delta: int = 0
 
 
-class DiningTable(SQLModel, table=True):
+class DiningTable(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     branch_id: int = Field(foreign_key="branch.id")
     name: str
     seats: int = 4
 
 
-class Shift(SQLModel, table=True):
+class Shift(Synced, table=True):
     """A cash-drawer session. One open shift per branch at a time."""
 
     id: int | None = Field(default=None, primary_key=True)
@@ -106,7 +121,7 @@ class Shift(SQLModel, table=True):
     counted_cash: int | None = None
 
 
-class Order(SQLModel, table=True):
+class Order(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     branch_id: int = Field(foreign_key="branch.id")
     table_id: int | None = Field(default=None, foreign_key="diningtable.id")
@@ -125,7 +140,7 @@ class Order(SQLModel, table=True):
     void_reason: str = ""
 
 
-class OrderItem(SQLModel, table=True):
+class OrderItem(Synced, table=True):
     """A ticket line. Name and price are copied from the menu at order time,
     so later menu edits never rewrite past sales."""
 
@@ -144,7 +159,7 @@ class OrderItem(SQLModel, table=True):
     unit_cost: int | None = None
 
 
-class Payment(SQLModel, table=True):
+class Payment(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     order_id: int = Field(foreign_key="order.id", index=True)
     shift_id: int = Field(foreign_key="shift.id", index=True)
@@ -163,7 +178,7 @@ class Payment(SQLModel, table=True):
 # statement, the balance can always be explained line by line and never drifts.
 
 
-class Supplier(SQLModel, table=True):
+class Supplier(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     phone: str = ""
@@ -172,7 +187,7 @@ class Supplier(SQLModel, table=True):
     active: bool = True
 
 
-class Ingredient(SQLModel, table=True):
+class Ingredient(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     unit: str = "kg"  # kg, l, pcs, ...; recipes use the same unit (0.15 kg)
@@ -186,7 +201,7 @@ class Ingredient(SQLModel, table=True):
     active: bool = True
 
 
-class RecipeLine(SQLModel, table=True):
+class RecipeLine(Synced, table=True):
     """How much of an ingredient one portion uses. Belongs to a menu item, or to a
     modifier (e.g. 'Extra shot' uses 0.009 kg coffee)."""
 
@@ -207,7 +222,7 @@ class MovementReason(str, Enum):
     opening = "opening"
 
 
-class StockMovement(SQLModel, table=True):
+class StockMovement(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     branch_id: int = Field(foreign_key="branch.id", index=True)
     ingredient_id: int = Field(foreign_key="ingredient.id", index=True)
@@ -221,7 +236,7 @@ class StockMovement(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
-class IngredientCostChange(SQLModel, table=True):
+class IngredientCostChange(Synced, table=True):
     """Price history: one row per received delivery line."""
 
     id: int | None = Field(default=None, primary_key=True)
@@ -241,7 +256,7 @@ class POStatus(str, Enum):
     cancelled = "cancelled"
 
 
-class PurchaseOrder(SQLModel, table=True):
+class PurchaseOrder(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     branch_id: int = Field(foreign_key="branch.id")
     supplier_id: int = Field(foreign_key="supplier.id")
@@ -252,7 +267,7 @@ class PurchaseOrder(SQLModel, table=True):
     received_at: datetime | None = None
 
 
-class PurchaseOrderLine(SQLModel, table=True):
+class PurchaseOrderLine(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     purchase_order_id: int = Field(foreign_key="purchaseorder.id", index=True)
     ingredient_id: int = Field(foreign_key="ingredient.id")
@@ -265,7 +280,7 @@ class PurchaseOrderLine(SQLModel, table=True):
 # Times are stored in UTC and shown in the restaurant's timezone (TS_TIMEZONE).
 
 
-class TimeEntry(SQLModel, table=True):
+class TimeEntry(Synced, table=True):
     """One clock-in to clock-out stretch of work."""
 
     id: int | None = Field(default=None, primary_key=True)
@@ -278,14 +293,14 @@ class TimeEntry(SQLModel, table=True):
     edit_reason: str = ""
 
 
-class BreakEntry(SQLModel, table=True):
+class BreakEntry(Synced, table=True):
     id: int | None = Field(default=None, primary_key=True)
     time_entry_id: int = Field(foreign_key="timeentry.id", index=True)
     start: datetime = Field(default_factory=utcnow)
     end: datetime | None = None
 
 
-class ScheduledShift(SQLModel, table=True):
+class ScheduledShift(Synced, table=True):
     """A rostered shift in local time. end < start means it ends after midnight."""
 
     id: int | None = Field(default=None, primary_key=True)
@@ -357,3 +372,27 @@ class AIUsage(SQLModel, table=True):
     input_tokens: int = 0
     output_tokens: int = 0
     created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+# ------------------------------------------------------------------ sync bookkeeping
+
+class SyncOutbox(SQLModel, table=True):
+    """Node only: rows changed locally and not yet acknowledged by HQ. Written in the same
+    transaction as the change itself (transactional outbox), so nothing is lost on a crash."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    table_name: str
+    row_uuid: str = Field(max_length=32)
+    deleted: bool = False
+    error: str = ""  # set when HQ rejected the row; it's parked and shown on the sync page
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class SyncState(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    branch_uuid: str = ""
+    master_version: str = ""
+    last_push_at: datetime | None = None
+    last_pull_at: datetime | None = None
+    last_attempt_at: datetime | None = None
+    last_error: str = ""

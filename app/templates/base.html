@@ -16,7 +16,7 @@
     {% if user.role.value != 'kitchen' %}<a href="/pos">Floor</a><a href="/shifts">Shift</a>{% endif %}
     <a href="/kitchen">Kitchen</a>
     {% if user.role.value in ('owner', 'manager') %}
-      <a href="/reports">Reports</a><a href="/ai">AI insights</a><a href="/inventory">Inventory</a><a href="/attendance">Attendance</a><a href="/admin/menu">Menu</a><a href="/admin/tables">Tables</a><a href="/admin/staff">Staff</a>
+      <a href="/reports">Reports</a><a href="/ai">AI insights</a><a href="/inventory">Inventory</a><a href="/attendance">Attendance</a><a href="/admin/menu">Menu</a><a href="/admin/tables">Tables</a><a href="/admin/staff">Staff</a><a href="/sync">Sync</a>
     {% endif %}
   </nav>
   <div class="who">
@@ -32,9 +32,15 @@
   </div>
 </header>
 {% endif %}
+{% set sb = sync_banner() if user else None %}
+{% if sb %}<p class="sync-banner {{ sb.kind }}"><a href="/sync">{{ sb.text }}</a></p>{% endif %}
 <main class="container-fluid">
   {% for f in pop_flashes(request) %}<p class="flash {{ f.kind }}">{{ f.msg }}</p>{% endfor %}
   {% block content %}{% endblock %}
 </main>
+<script>
+  // Offline fallback: if this device loses the branch server, show a clear page instead of a browser error.
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+</script>
 </body>
 </html>

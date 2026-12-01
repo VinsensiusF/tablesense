@@ -1,7 +1,10 @@
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -9,13 +12,40 @@ from .config import settings
 from .db import init_db
 from .deps import LoginRequired
 from .routers import admin, ai, attendance, auth, inventory, kitchen, pos, reports, shifts
-from .web import BASE_DIR
+from .routers import sync as sync_router
+from .sync import SyncReadOnly
+from .web import BASE_DIR, flash
+
+log = logging.getLogger("tablesense.sync")
+
+
+def _sync_round() -> dict:
+    from sqlmodel import Session
+
+    from . import sync
+    from .db import engine
+
+    with Session(engine) as session, sync.http_client() as http:
+        return sync.sync_once(session, http)
+
+
+async def _sync_loop() -> None:
+    """Branch server: push local changes and pull menu/staff from HQ, forever."""
+    while True:
+        if settings.hq_url and settings.node_token:
+            result = await run_in_threadpool(_sync_round)
+            if result["error"]:
+                log.warning("sync failed, will retry: %s", result["error"])
+        await asyncio.sleep(max(5, settings.sync_interval_seconds))
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    task = asyncio.create_task(_sync_loop()) if settings.mode == "node" else None
     yield
+    if task:
+        task.cancel()
 
 
 app = FastAPI(title="TableSense", lifespan=lifespan)
@@ -27,7 +57,7 @@ app.add_middleware(
     max_age=12 * 60 * 60,
 )
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-for module in (auth, pos, kitchen, shifts, admin, inventory, attendance, reports, ai):
+for module in (auth, pos, kitchen, shifts, admin, inventory, attendance, reports, ai, sync_router):
     app.include_router(module.router)
 
 
@@ -36,6 +66,28 @@ async def login_required(request: Request, exc: LoginRequired):
     if request.headers.get("HX-Request"):
         return Response(status_code=200, headers={"HX-Redirect": "/login"})
     return RedirectResponse("/login", status_code=303)
+
+
+@app.exception_handler(SyncReadOnly)
+async def read_only(request: Request, exc: SyncReadOnly):
+    """Edits that belong to the other server (HQ vs branch) end up here from any route."""
+    flash(request, str(exc), "error")
+    back = request.headers.get("referer") or "/"
+    if request.headers.get("HX-Request"):
+        return Response(status_code=200, headers={"HX-Redirect": back})
+    return RedirectResponse(back, status_code=303)
+
+
+@app.get("/sw.js")
+def service_worker():
+    # Served from the root so it may control every page.
+    return FileResponse(BASE_DIR / "static" / "sw.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/offline")
+def offline():
+    return HTMLResponse((BASE_DIR / "templates" / "offline.html").read_text())
 
 
 @app.get("/")

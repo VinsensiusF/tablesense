@@ -81,6 +81,36 @@
 
 ![Order screen](docs/order-screen.png)
 
+### Costing and live margins
+
+| Question | Answer |
+|---|---|
+| **Is COGS calculated per sale?** | Yes. When a bill is paid, each line stores `unit_cost` (dish plus modifiers at that moment's ingredient cost), and every stock movement stores the unit cost too. Reports read these snapshots, so a later price rise never rewrites last month's margin. |
+| **What happens when a supplier raises prices?** | Receiving a purchase order updates the weighted-average cost, records the paid price in a price history, and flashes what moved ("Chicken +84%. 1 dish now over food-cost target: Ayam Bakar Madu"). |
+| **How are margins kept current?** | *Inventory → Recipes & margins* shows each dish's average cost (stock on the shelf) and latest cost (last delivery price). A dish is judged on the higher of the two, so a spike shows the day it's received instead of weeks later. |
+| **What do I do about it?** | Dishes over target (`TS_TARGET_FOOD_COST_PCT`, default 33%, or a per-dish target) get a suggested price, rounded up to `TS_PRICE_ROUNDING` and including tax if your prices do, plus a one-click button to apply it. Alerts also appear on the dashboard and in the AI briefing. |
+
+### Offline branch servers
+
+Each branch can run its own TableSense server on a small PC in the shop (a used mini PC or a Raspberry Pi 5 is enough). Tills, kitchen screens and the clock-in kiosk talk to it over the shop Wi-Fi, so **an internet outage doesn't stop service**: orders, kitchen tickets, payments, stock and clock-ins all keep working. When the connection returns, everything syncs to HQ automatically.
+
+```
+ Branch (shop Wi-Fi)                                   Cloud
+ ┌───────────────────────────────┐                ┌──────────────────────┐
+ │ tablets, KDS, clock kiosk     │                │ HQ server (TS_MODE=hq)│
+ │        │                      │  push changes  │  all branches,       │
+ │        ▼                      │ ─────────────▶ │  reports, AI         │
+ │ branch server (TS_MODE=node)  │ ◀───────────── │                      │
+ │  own database + outbox        │  pull menu,    └──────────────────────┘
+ └───────────────────────────────┘  staff, prices
+```
+
+**Why it can't create duplicates or conflicts:** every row has exactly one writer. HQ owns master data (menu, prices, staff, recipes, tables, suppliers, roster), and the branch server only reads it. The branch server owns its branch's transactions, and HQ only reads them. Each change is written to an outbox *in the same database transaction* as the sale itself, so a power cut can't lose one without the other. Rows carry a uuid and HQ upserts by uuid, so if the acknowledgement gets lost and the branch re-sends, HQ just overwrites the row with identical data. A row HQ refuses is parked on the Sync page instead of blocking the queue.
+
+Setup: on HQ open **Sync → Pair a server** for the branch and copy the token. On the branch PC set `TS_MODE=node`, `TS_HQ_URL=https://your-hq` and `TS_NODE_TOKEN=<token>`, then start it with an empty database; it pulls everything it needs within seconds. Every page shows a banner while the branch is offline, with the number of changes waiting.
+
+Limits: card terminals and QRIS need their own connection, so take cash or record those payments later during an outage. Expenses are entered on HQ. A branch without its own server works straight from HQ, as before; a service worker shows a clear "can't reach the server" page instead of a browser error.
+
 ## Architecture
 
 ```
@@ -143,6 +173,10 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 | `TS_LATE_GRACE_MINUTES` | `5` | `5` |
 | `TS_ANTHROPIC_API_KEY` | optional, enables the assistant and briefing | |
 | `TS_AI_MODEL` / `TS_AI_LANGUAGE` | `claude-haiku-5-5` / `Bahasa Indonesia` | `claude-haiku-5-5` / `Spanish` |
+| `TS_TARGET_FOOD_COST_PCT` | `33` | `30` |
+| `TS_PRICE_ROUNDING` (minor units) | `500` (Rp 500) | `10` (€0.10) |
+| `TS_MODE` | `hq` (cloud or single site) or `node` (branch server) | |
+| `TS_HQ_URL` / `TS_NODE_TOKEN` / `TS_SYNC_INTERVAL_SECONDS` | branch server only | `30` |
 
 ## Roadmap
 
