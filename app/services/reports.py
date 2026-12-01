@@ -114,7 +114,7 @@ def summarize(session: Session, branch_ids: list[int], start: date, end: date, t
     for o in orders:
         s.orders += 1
         s.net_sales += o.subtotal
-        s.discounts += o.discount
+        s.discounts += o.discount + o.promo_discount
         s.service_charge += o.service_charge
         s.tax += o.tax
         s.gross_takings += o.total
@@ -131,7 +131,7 @@ def summarize(session: Session, branch_ids: list[int], start: date, end: date, t
         Order.branch_id.in_(branch_ids), Order.status == OrderStatus.void, Order.closed_at >= lo, Order.closed_at < hi,
     )).all()
     s.voids = len(voided)
-    s.void_value = sum(o.subtotal + o.discount for o in voided)
+    s.void_value = sum(o.subtotal + o.discount + o.promo_discount for o in voided)
 
     if order_ids:
         s.by_method = defaultdict(int)

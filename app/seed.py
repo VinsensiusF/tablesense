@@ -15,6 +15,7 @@ from .models import (
     AuditEvent,
     Branch,
     BreakEntry,
+    Campaign,
     Category,
     DiningTable,
     Expense,
@@ -27,6 +28,10 @@ from .models import (
     PaymentMethod,
     POStatus,
     RecipeLine,
+    Reservation,
+    ReservationKind,
+    ReservationStatus,
+    RewardKind,
     Role,
     ScheduledShift,
     Shift,
@@ -177,6 +182,14 @@ def seed_sales_history(session: Session, days: int) -> None:
     # Demo story for the loss-prevention report: Sari (Kemang) takes sent items off bills,
     # discounts more and runs short on cash; Budi is a normal cashier.
     habits = {main.id: (budi, rina, 0.01, 0.05, 0), second.id: (cashier2, owner, 0.07, 0.14, 1)}
+    # A promo code that both cashiers can type in. Sari types it on far more bills than guests
+    # plausibly bring it, which the campaigns table on the loss report points out.
+    welcome = Campaign(name="Welcome 10%", code="WELCOME10", reward=RewardKind.percent_off, value=10,
+                       min_spend=50000, max_discount=25000, note="Instagram launch promo")
+    session.add(welcome)
+    session.commit()
+    code_rate = {main.id: 0.03, second.id: 0.16}
+    from .services import campaigns as camp_svc
     for branch, scale in ((main, 1.0), (second, 0.6)):
         cashier, approver, removal_rate, discount_rate, short = habits[branch.id]
         tables = list(session.exec(select(DiningTable).where(DiningTable.branch_id == branch.id)))
@@ -202,6 +215,8 @@ def seed_sales_history(session: Session, days: int) -> None:
                     svc.change_qty(session, order, extra.id, -1, cashier)
                 if rng.random() < discount_rate:
                     svc.set_discount(session, order, order.subtotal // 10 // 1000 * 1000, approver)
+                elif rng.random() < code_rate[branch.id] and order.subtotal >= welcome.min_spend:
+                    camp_svc.apply_code(session, order, "WELCOME10", cashier)
                 at = local_to_utc(day, time(rng.choice(hours), rng.randint(0, 59)))
                 if rng.random() < 0.012:
                     svc.void_order(session, order, rng.choice(["customer left", "wrong table", "duplicate"]), approver)
@@ -274,6 +289,43 @@ def seed_sales_history(session: Session, days: int) -> None:
         inv.set_po_status(session, po, POStatus.received, owner)
 
 
+def seed_campaigns_and_bookings(session: Session) -> None:
+    """Running promotions and today's bookings, so those screens aren't empty in the demo."""
+    cats = {c.name: c.id for c in session.exec(select(Category))}
+    item = {m.name: m.id for m in session.exec(select(MenuItem))}
+    session.add_all([
+        Campaign(name="Morning coffee", reward=RewardKind.fixed_price, value=15000, start_time=time(7),
+                 end_time=time(10, 30), item_ids=str(item["Kopi Susu"]), stackable=True),
+        Campaign(name="Happy hour", reward=RewardKind.percent_off, value=20, days="01234", start_time=time(15),
+                 end_time=time(18), category_ids=str(cats["Drinks"]), note="Fill the quiet afternoon"),
+        Campaign(name="Es Teh buy 1 get 1", reward=RewardKind.buy_x_get_y, buy_qty=1, get_qty=1, value=100,
+                 days="56", item_ids=str(item["Es Teh Manis"]), stackable=True),
+        Campaign(name="Lunch combo", reward=RewardKind.bundle, buy_qty=2, value=55000, days="01234",
+                 start_time=time(11), end_time=time(14), item_ids=f"{item['Nasi Goreng Spesial']},{item['Kopi Susu']}"),
+        Campaign(name="Takeaway Rp 5.000 off", reward=RewardKind.amount_off, value=5000, order_types="takeaway",
+                 min_spend=40000, active=False),
+    ])
+    main = session.exec(select(Branch).order_by(Branch.id)).first()
+    tables = {t.name: t.id for t in session.exec(select(DiningTable).where(DiningTable.branch_id == main.id))}
+    d0 = today()
+    now = datetime.now(timezone.utc)
+    session.add_all([
+        Reservation(branch_id=main.id, name="Andi Wijaya", phone="0812 3456 7890", party_size=4,
+                    at=local_to_utc(d0, time(19)), table_id=tables.get("T2"), note="Birthday, cake at 20:00"),
+        Reservation(branch_id=main.id, name="Maria Santoso", phone="0813 2222 1111", party_size=6,
+                    at=local_to_utc(d0, time(19, 30)), table_id=tables.get("T7")),
+        Reservation(branch_id=main.id, name="Kevin Tan", phone="+65 9123 4567", party_size=2,
+                    at=local_to_utc(d0, time(20, 15)), note="Window seat if possible"),
+        Reservation(branch_id=main.id, name="Rizky", phone="0857 1111 2222", party_size=3,
+                    at=local_to_utc(d0 + timedelta(days=1), time(12, 30)), table_id=tables.get("T3")),
+        Reservation(branch_id=main.id, kind=ReservationKind.waitlist, status=ReservationStatus.waiting, name="Dina",
+                    phone="0811 9999 8888", party_size=2, quoted_minutes=15, at=now - timedelta(minutes=12)),
+        Reservation(branch_id=main.id, kind=ReservationKind.waitlist, status=ReservationStatus.waiting, name="Pak Hendra",
+                    phone="0812 7777 6666", party_size=5, quoted_minutes=25, at=now - timedelta(minutes=4)),
+    ])
+    session.commit()
+
+
 def seed(session: Session, owner_pin: str, demo: bool, history_days: int = 0) -> None:
     if session.exec(select(User)).first():
         print("Database already has users; nothing to do.")
@@ -305,6 +357,7 @@ def seed(session: Session, owner_pin: str, demo: bool, history_days: int = 0) ->
     if demo and history_days:
         print(f"Generating {history_days} days of demo sales for 2 branches (takes about a minute)...")
         seed_sales_history(session, history_days)
+        seed_campaigns_and_bookings(session)
     pins = " Demo PINs: manager 2222, cashier 1111, kitchen 3333" + (", Kemang cashier 4444." if history_days else ".")
     print("Seeded. Log in as Owner with your PIN." + (pins if demo else ""))
 

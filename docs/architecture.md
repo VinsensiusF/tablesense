@@ -32,7 +32,7 @@ flowchart LR
 ```
 
 - **Routers** handle HTTP, sessions and role checks only.
-- **Services** hold every business rule (pricing, stock, attendance, costing, loss rules) as plain functions over a database session. That makes them easy to test (80 tests run in about 20 s) and reusable from the AI tools, seeds and sync.
+- **Services** hold every business rule (pricing, stock, attendance, costing, loss rules) as plain functions over a database session. That makes them easy to test (95 tests run in about 25 s) and reusable from the AI tools, seeds and sync.
 - **Templates** are server-rendered Jinja2 with HTMX for partial updates. There's no JavaScript build step, and HTMX and Pico CSS are vendored, so the UI works without internet.
 
 ## Multi-site topology: offline branch servers
@@ -80,6 +80,12 @@ flowchart TB
 ## AI without risk
 
 The assistant never touches SQL. Claude can only call seven strict, read-only, branch-scoped tools that reuse the reporting services, so any number it quotes can be traced to a report. Forecasts, menu engineering and margin alerts are plain Python and work with no API key.
+
+## Promotions engine
+
+`app/services/campaigns.py` evaluates every active campaign against an open bill on each change: filter by branch, order type and minimum spend; check the code and usage limit; expand eligible lines into unit prices (only lines whose `added_at` falls in the campaign's window); compute the reward; then keep the best non-stacking campaign plus all stacking ones, clamped so a bill never goes negative. The result is stored on the order (`promo_discount`, plus a JSON breakdown for the receipt and `,uuid,` markers for usage counting) and frozen when the bill closes.
+
+Two choices keep it safe for offline branches. Usage is counted from bills rather than a counter on the campaign row, so branch servers never write HQ-owned data. And the campaign's scope lists (`branch_ids`, `category_ids`, `item_ids`) are plain id lists, which sync translates to uuids and back, because the same dish has different integer ids at HQ and on a branch server.
 
 ## Payments
 

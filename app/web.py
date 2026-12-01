@@ -35,6 +35,19 @@ def pop_flashes(request: Request) -> list[dict]:
 templates.env.globals["pop_flashes"] = pop_flashes
 
 
+def _promos(order) -> list[dict]:
+    from .services.campaigns import detail
+
+    return detail(order)
+
+
+templates.env.globals["promos"] = _promos
+
+from .i18n import LANGUAGES, current_lang, t  # noqa: E402
+
+templates.env.globals.update(t=t, current_lang=current_lang, LANGUAGES=LANGUAGES)
+
+
 def sync_banner() -> dict | None:
     """Node mode only: a one-line connection status shown on every page."""
     if settings.mode != "node":

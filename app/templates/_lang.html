@@ -1,0 +1,1 @@
+<span class="lang-toggle">{% for code, label in LANGUAGES.items() %}{% if code == current_lang() %}<strong title="{{ label }}">{{ code|upper }}</strong>{% else %}<a href="/lang/{{ code }}" title="{{ label }}">{{ code|upper }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>

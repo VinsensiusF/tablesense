@@ -1,43 +1,47 @@
 {% extends "base.html" %}
-{% block title %}Floor{% endblock %}
+{% block title %}{{ t("Floor") }}{% endblock %}
 {% block content %}
-{% if not shift %}<p class="flash error">No cash shift open. <a href="/shifts">Open a shift</a> before taking payments.</p>{% endif %}
+{% if not shift %}<p class="flash error">{{ t("No cash shift open.") }} <a href="/shifts">{{ t("Open a shift") }}</a> {{ t("before taking payments.") }}</p>{% endif %}
 {% if guest_waiting %}
-<p class="flash info">📱 Guest QR order{{ 's' if guest_waiting|length > 1 }} to confirm:
-  {% for o in guest_waiting %}<a href="/pos/orders/{{ o.id }}">Table {{ table_names.get(o.table_id, '?') }}</a>{{ ', ' if not loop.last }}{% endfor %}.
-  Check it, then tap “Send to kitchen”.</p>
+<p class="flash info">📱 {{ t("Guest QR orders to confirm:") }}
+  {% for o in guest_waiting %}<a href="/pos/orders/{{ o.id }}">{{ t("Table") }} {{ table_names.get(o.table_id, '?') }}</a>{{ ', ' if not loop.last }}{% endfor %}.
+  {{ t("Check it, then tap “Send to kitchen”.") }}</p>
 {% endif %}
+{% if live %}<div class="promo-banner">🏷 <strong>{{ t("Running now") }}:</strong> {% for c in live %}{{ c.name }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
 <div class="floor-head">
-  <h3>Tables</h3>
+  <h3>{{ t("Tables") }}</h3>
   <form method="post" action="/pos/orders" class="inline">
     <input type="hidden" name="order_type" value="takeaway">
-    <button>+ Takeaway</button>
+    <button>+ {{ t("Takeaway") }}</button>
   </form>
   <form method="post" action="/pos/orders" class="inline">
     <input type="hidden" name="order_type" value="delivery">
-    <button class="secondary">+ Delivery</button>
+    <button class="secondary">+ {{ t("Delivery") }}</button>
   </form>
+  <a href="/pos/reservations" class="small" role="button" style="width:auto">📅 {{ t("Reservations") }}{% if waiting_count %} · {{ waiting_count }} {{ t("waiting") }}{% endif %}</a>
 </div>
 <div class="grid-tiles">
-  {% for t in tables %}
-    {% set o = by_table.get(t.id) %}
+  {% for tb in tables %}
+    {% set o = by_table.get(tb.id) %}
+    {% set r = reserved.get(tb.id) %}
     <form method="post" action="/pos/orders">
       <input type="hidden" name="order_type" value="dine_in">
-      <input type="hidden" name="table_id" value="{{ t.id }}">
+      <input type="hidden" name="table_id" value="{{ tb.id }}">
       <button class="tile {{ 'busy' if o else 'free' }}">
-        <strong>{{ t.name }}</strong>
-        <small>{% if o %}{% if o.id in waiting_ids %}<span class="badge-qr">📱 new</span> {% endif %}#{{ o.id }} · {{ money(o.total) }}{% else %}{{ t.seats }} seats · free{% endif %}</small>
+        <strong>{{ tb.name }}</strong>
+        <small>{% if o %}{% if o.id in waiting_ids %}<span class="badge-qr">📱 new</span> {% endif %}#{{ o.id }} · {{ money(o.total) }}{% else %}{{ tb.seats }} {{ t("seats") }} · {{ t("free") }}{% endif %}</small>
+        {% if r %}<small><span class="badge-res">{{ t("Reserved") }} {{ fmt(r.at, '%H:%M') }}</span> {{ r.name }} · {{ r.party_size }}</small>{% endif %}
       </button>
     </form>
   {% else %}
-    <p>No tables yet. {% if user.role.value in ('owner','manager') %}<a href="/admin/tables">Add tables</a>{% endif %}</p>
+    <p>{{ t("No tables yet.") }} {% if user.role.value in ('owner','manager') %}<a href="/admin/tables">{{ t("Add tables") }}</a>{% endif %}</p>
   {% endfor %}
 </div>
 {% if other_orders %}
-<h3>Takeaway &amp; delivery</h3>
+<h3>{{ t("Takeaway & delivery") }}</h3>
 <div class="grid-tiles">
   {% for o in other_orders %}
-    <a class="tile busy" href="/pos/orders/{{ o.id }}"><strong>#{{ o.id }}</strong><small>{{ o.order_type.value }} · {{ money(o.total) }}</small></a>
+    <a class="tile busy" href="/pos/orders/{{ o.id }}"><strong>#{{ o.id }}</strong><small>{{ t({'takeaway': 'Takeaway', 'delivery': 'Delivery'}.get(o.order_type.value, o.order_type.value)) }} · {{ money(o.total) }}</small></a>
   {% endfor %}
 </div>
 {% endif %}

@@ -1,41 +1,41 @@
 {% extends "base.html" %}
-{% block title %}Pay #{{ order.id }}{% endblock %}
+{% block title %}{{ t("Pay") }} #{{ order.id }}{% endblock %}
 {% block content %}
 <div class="order-layout">
   <section>
-    <h3>Payment · Order #{{ order.id }}</h3>
-    {% if not shift %}<p class="flash error">No open shift. <a href="/shifts">Open one</a> first.</p>{% endif %}
+    <h3>{{ t("Payment") }} · {{ t("Order") }} #{{ order.id }}</h3>
+    {% if not shift %}<p class="flash error">{{ t("No open shift.") }} <a href="/shifts">{{ t("Open one") }}</a> {{ t("first.") }}</p>{% endif %}
     {% if order.status.value == 'open' %}
-    <p class="due">Balance due: <strong>{{ money(balance) }}</strong></p>
+    <p class="due">{{ t("Balance due:") }} <strong>{{ money(balance) }}</strong></p>
     <form method="post" action="/pos/orders/{{ order.id }}/payments">
       <fieldset class="methods">
         {% for m in methods %}
           <label><input type="radio" name="method" value="{{ m.value }}" {% if loop.first %}checked{% endif %}> {{ m.value|upper }}</label>
         {% endfor %}
       </fieldset>
-      <label>Amount to charge (lower it to split the bill)
+      <label>{{ t("Amount to charge (lower it to split the bill)") }}
         <input name="amount" value="{{ money(balance, False) }}" inputmode="decimal" required>
       </label>
-      <label>Tip (optional, shared with the team)
+      <label>{{ t("Tip (optional, shared with the team)") }}
         <input name="tip" inputmode="decimal" placeholder="0">
       </label>
-      <label>Cash tendered (cash only, optional)
+      <label>{{ t("Cash tendered (cash only, optional)") }}
         <input name="tendered" inputmode="decimal" placeholder="e.g. {{ money(balance, False) }}">
       </label>
-      <button type="submit">Take payment</button>
+      <button type="submit">{{ t("Take payment") }}</button>
     </form>
     {% else %}
-      <p>Order is {{ order.status.value }}. <a href="/pos/orders/{{ order.id }}/receipt">View receipt</a></p>
+      <p>{{ t("Order is") }} {{ t(order.status.value) }}. <a href="/pos/orders/{{ order.id }}/receipt">{{ t("View receipt") }}</a></p>
     {% endif %}
-    <p><a href="/pos/orders/{{ order.id }}">← Back to order</a></p>
+    <p><a href="/pos/orders/{{ order.id }}">{{ t("← Back to order") }}</a></p>
   </section>
   <aside>
-    <h4>Payments</h4>
+    <h4>{{ t("Payments") }}</h4>
     <table>
       {% for p in payments %}
         <tr><td>{{ p.method.value|upper }}</td><td class="num">{{ money(p.amount) }}</td></tr>
-      {% else %}<tr><td><em>None yet</em></td></tr>{% endfor %}
-      <tr class="total"><td>Total</td><td class="num">{{ money(order.total) }}</td></tr>
+      {% else %}<tr><td><em>{{ t("None yet") }}</em></td></tr>{% endfor %}
+      <tr class="total"><td>{{ t("Total") }}</td><td class="num">{{ money(order.total) }}</td></tr>
     </table>
   </aside>
 </div>

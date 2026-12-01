@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     ai_model: str = "claude-haiku-5-5"  # cheapest current model; set claude-opus-5-5 for deeper analysis
     ai_language: str = "English"  # e.g. "Bahasa Indonesia"
 
+    # UI language default ("en" or "id"); each device can switch with the toggle in the header.
+    language: str = "en"
+    phone_country_code: str = "62"  # turns local numbers like 0812... into WhatsApp links
+
     @property
     def ai_key(self) -> str:
         import os

@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 
 from ..db import get_session
 from ..deps import MANAGERS, active_branch, require_roles
-from ..models import Branch, Category, DiningTable, MenuItem, Modifier, Role, User
+from ..models import Branch, Campaign, Category, DiningTable, MenuItem, Modifier, RewardKind, Role, User
 from ..money import MoneyError, to_minor
 from ..security import hash_pin
 from ..web import flash, templates
@@ -194,3 +194,95 @@ def add_branch(request: Request, name: str = Form(...), address: str = Form(""),
     session.add(Branch(name=name.strip(), address=address.strip()))
     session.commit()
     return back("/admin/staff")
+
+
+# ------------------------------------------------------------------ campaigns
+
+MONEY_REWARDS = {"amount_off", "fixed_price", "bundle"}
+
+
+@router.get("/campaigns")
+def campaigns_page(request: Request, edit: int | None = None, preset: str = "", user: User = Depends(managers),
+                   session: Session = Depends(get_session)):
+    from ..services import campaigns as camp
+
+    rows = session.exec(select(Campaign).order_by(Campaign.active.desc(), Campaign.created_at.desc())).all()
+    editing = session.get(Campaign, edit) if edit else None
+    if editing is None:
+        editing = Campaign(**{k: v for k, v in camp.PRESETS.get(preset, {}).items()
+                              if k not in ("start_time", "end_time")}) if preset in camp.PRESETS else None
+        if editing is not None:
+            p = camp.PRESETS[preset]
+            editing.start_time = camp.parse_time(p.get("start_time", ""))
+            editing.end_time = camp.parse_time(p.get("end_time", ""))
+    return templates.TemplateResponse(request, "admin/campaigns.html", {
+        "user": user, "rows": rows, "describe": {c.id: camp.describe(session, c) for c in rows},
+        "uses": {c.id: camp.uses(session, c) for c in rows}, "editing": editing, "presets": camp.PRESETS,
+        "categories": session.exec(select(Category).order_by(Category.sort_order, Category.name)).all(),
+        "items": session.exec(select(MenuItem).where(MenuItem.active).order_by(MenuItem.name)).all(),
+        "branches": session.exec(select(Branch).where(Branch.active)).all(),
+        "ids": camp.ids, "names": camp.names, "money_rewards": MONEY_REWARDS, "rewards": list(RewardKind),
+    })
+
+
+@router.post("/campaigns")
+async def save_campaign(request: Request, user: User = Depends(managers), session: Session = Depends(get_session)):
+    from ..services import campaigns as camp
+    from ..services.errors import POSError
+
+    form = await request.form()
+    cid = str(form.get("id", "")).strip()
+    c = session.get(Campaign, int(cid)) if cid.isdigit() else Campaign(name="")
+    if c is None:
+        raise HTTPException(status_code=404)
+
+    def money(key: str) -> int:
+        raw = str(form.get(key, "")).strip()
+        return to_minor(raw) if raw else 0
+
+    def number(key: str) -> int:
+        raw = str(form.get(key, "")).strip()
+        return int(raw) if raw else 0
+
+    try:
+        c.name = str(form.get("name", "")).strip()
+        c.reward = RewardKind(str(form.get("reward", "percent_off")))
+        c.value = money("value") if c.reward.value in MONEY_REWARDS else number("value")
+        c.buy_qty, c.get_qty = number("buy_qty"), number("get_qty")
+        c.max_discount, c.min_spend, c.max_uses = money("max_discount"), money("min_spend"), number("max_uses")
+        c.code = camp.normalize_code(str(form.get("code", "")))
+        c.stackable = form.get("stackable") == "on"
+        c.active = "on" in form.getlist("active")
+        text = lambda key: str(form.get(key, ""))  # noqa: E731
+        c.starts_on, c.ends_on = camp.parse_date(text("starts_on")), camp.parse_date(text("ends_on"))
+        c.start_time, c.end_time = camp.parse_time(text("start_time")), camp.parse_time(text("end_time"))
+        c.days = "".join(sorted(d for d in form.getlist("days") if d in "0123456" and len(d) == 1))
+        c.branch_ids = ",".join(v for v in form.getlist("branch_ids") if v.isdigit())
+        c.order_types = ",".join(v for v in form.getlist("order_types") if v in ("dine_in", "takeaway", "delivery"))
+        c.category_ids = ",".join(v for v in form.getlist("category_ids") if v.isdigit())
+        c.item_ids = ",".join(v for v in form.getlist("item_ids") if v.isdigit())
+        c.note = str(form.get("note", "")).strip()
+        camp.validate(c)
+        if c.code:
+            clash = session.exec(select(Campaign).where(Campaign.code == c.code)).first()
+            if clash and clash.id != c.id:
+                raise POSError(f"Code {c.code} is already used by “{clash.name}”")
+    except (POSError, MoneyError, ValueError) as exc:
+        session.rollback()
+        flash(request, str(exc), "error")
+        return back(f"/admin/campaigns?edit={c.id}" if c.id else "/admin/campaigns")
+    session.add(c)
+    session.commit()
+    flash(request, f"Saved “{c.name}”.", "success")
+    return back("/admin/campaigns")
+
+
+@router.post("/campaigns/{campaign_id}/toggle")
+def toggle_campaign(campaign_id: int, user: User = Depends(managers), session: Session = Depends(get_session)):
+    c = session.get(Campaign, campaign_id)
+    if not c:
+        raise HTTPException(status_code=404)
+    c.active = not c.active
+    session.add(c)
+    session.commit()
+    return back("/admin/campaigns")

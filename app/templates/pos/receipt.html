@@ -21,6 +21,7 @@
   </table>
   <hr>
   <table>
+    {% for p in promos(order) %}<tr><td>{{ p.name }}</td><td class="r">−{{ money(p.amount, False) }}</td></tr>{% endfor %}
     {% if order.discount %}<tr><td>Discount</td><td class="r">−{{ money(order.discount, False) }}</td></tr>{% endif %}
     <tr><td>Subtotal</td><td class="r">{{ money(order.subtotal, False) }}</td></tr>
     {% if order.service_charge %}<tr><td>Service</td><td class="r">{{ money(order.service_charge, False) }}</td></tr>{% endif %}

@@ -82,6 +82,10 @@ def receipt(order, branch, lines, payments, table=None, cashier: str = "") -> by
         if line.modifiers:
             t.text(f"   {line.modifiers}")
     t.rule()
+    from .services.campaigns import detail
+
+    for promo in detail(order):
+        t.pair(promo["name"], "-" + format_money(promo["amount"], False))
     if order.discount:
         t.pair("Discount", "-" + format_money(order.discount, False))
     t.pair("Subtotal", format_money(order.subtotal, False))

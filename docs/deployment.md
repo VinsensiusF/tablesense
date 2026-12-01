@@ -42,6 +42,8 @@ Settings come from environment variables prefixed with `TS_` (see `.env.example`
 | `TS_SERVICE_CHARGE_RATE` | `0`–`0.10` | `0` |
 | `TS_TIMEZONE` | `Asia/Jakarta` | `Europe/Madrid` |
 | `TS_LATE_GRACE_MINUTES` | `5` | `5` |
+| `TS_LANGUAGE` | `en` or `id` (each device can switch) | `en` |
+| `TS_PHONE_COUNTRY_CODE` | `62` (for WhatsApp links) | `34` |
 | `TS_ANTHROPIC_API_KEY` | optional, enables the assistant and briefing | |
 | `TS_AI_MODEL` / `TS_AI_LANGUAGE` | `claude-haiku-5-5` / `Bahasa Indonesia` | `claude-haiku-5-5` / `Spanish` |
 | `TS_TARGET_FOOD_COST_PCT` | `33` | `30` |
