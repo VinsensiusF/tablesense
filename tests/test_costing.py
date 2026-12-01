@@ -3,7 +3,7 @@ from decimal import Decimal
 from sqlmodel import select
 
 from app.config import settings
-from app.models import Ingredient, IngredientCostChange, MenuItem, OrderItem, PurchaseOrder, StockMovement, Supplier
+from app.models import IngredientCostChange, OrderItem, PurchaseOrder, StockMovement, Supplier
 from app.services import costing
 from app.services import inventory as inv
 from tests.conftest import login

@@ -15,7 +15,7 @@ from ..security import pin_error
 from ..services import attendance as att
 from ..services import gratuity
 from ..services.errors import POSError
-from ..timeutil import as_utc, fmt, hm, local, local_to_utc, today, week_start
+from ..timeutil import fmt, hm, local, local_to_utc, today, week_start
 from ..web import flash, templates
 
 router = APIRouter()

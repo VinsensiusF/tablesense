@@ -71,7 +71,7 @@ def distribute(session: Session, branch_id: int, start: date, end: date) -> dict
         left = units - sum(floors)
         for i in sorted(range(len(shares)), key=lambda i: exact[i] - floors[i], reverse=True)[:left]:
             floors[i] += 1
-        for s, f in zip(shares, floors):
+        for s, f in zip(shares, floors, strict=True):
             s.amount = f * unit
         p["unallocated"] = p["total"] - units * unit
     else:

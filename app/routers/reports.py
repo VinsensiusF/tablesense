@@ -11,8 +11,7 @@ from ..db import get_session
 from ..deps import MANAGERS, require_roles
 from ..models import Branch, Expense, ExpenseCategory, User
 from ..money import MoneyError, format_money, to_minor
-from ..services import costing
-from ..services import loss
+from ..services import costing, loss
 from ..services import reports as rep
 from ..services.charts import column_chart
 from ..timeutil import today

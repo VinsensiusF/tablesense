@@ -1,0 +1,17 @@
+[project]
+name = "tablesense"
+version = "1.0.0"
+description = "Offline-first, AI-assisted restaurant POS: sales, inventory with live margins, attendance, multi-branch KPIs and QR ordering."
+requires-python = ">=3.12"
+license = "MIT"
+
+[tool.ruff]
+line-length = 130
+extend-exclude = ["app/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+ignore = ["B008"]  # FastAPI's Depends()/Form() in defaults is the intended pattern
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
