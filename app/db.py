@@ -37,7 +37,12 @@ def migrate(target_engine=None) -> None:
         cfg.attributes["connection"] = conn
         tables = set(inspect(conn).get_table_names())
         if tables and "alembic_version" not in tables:
-            command.stamp(cfg, BASELINE)  # created by create_all before migrations existed
+            # Created by create_all: it's either fully current, or from before migrations existed.
+            from alembic.autogenerate import compare_metadata
+            from alembic.migration import MigrationContext
+
+            current = not compare_metadata(MigrationContext.configure(conn), SQLModel.metadata)
+            command.stamp(cfg, "head" if current else BASELINE)
         command.upgrade(cfg, "head")
 
 

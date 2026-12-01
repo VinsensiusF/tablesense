@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from sqlmodel import Session, func, select
 
-from ..models import Order, OrderStatus, Payment, PaymentMethod, Shift, User
+from ..models import AuditEvent, AuditKind, Order, OrderStatus, Payment, PaymentMethod, Shift, User
 from .errors import POSError
 
 
@@ -66,5 +66,10 @@ def close_shift(session: Session, shift: Shift, user: User, counted_cash: int) -
     shift.closed_by = user.id
     shift.closed_at = datetime.now(timezone.utc)
     session.add(shift)
+    variance = counted_cash - shift.expected_cash
+    if variance:
+        session.add(AuditEvent(branch_id=shift.branch_id, kind=AuditKind.cash_variance, user_id=user.id,
+                               staff_id=shift.opened_by, shift_id=shift.id, amount=variance,
+                               note="over" if variance > 0 else "short"))
     session.commit()
-    return counted_cash - shift.expected_cash
+    return variance

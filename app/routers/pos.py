@@ -127,7 +127,7 @@ def change_line(
     order = _order_or_404(session, order_id, branch)
     error = None
     try:
-        svc.change_qty(session, order, line_id, max(-1, min(1, delta)))
+        svc.change_qty(session, order, line_id, max(-1, min(1, delta)), user)
     except POSError as exc:
         error = str(exc)
     session.refresh(order)
@@ -164,7 +164,7 @@ def discount(
     order = _order_or_404(session, order_id, branch)
     error = None
     try:
-        svc.set_discount(session, order, to_minor(amount))
+        svc.set_discount(session, order, to_minor(amount), user)
     except (POSError, MoneyError) as exc:
         error = str(exc)
     session.refresh(order)
@@ -256,7 +256,7 @@ def void(
 ):
     order = _order_or_404(session, order_id, branch)
     try:
-        svc.void_order(session, order, reason)
+        svc.void_order(session, order, reason, user)
         flash(request, f"Order #{order.id} voided", "success")
         return RedirectResponse("/pos", status_code=303)
     except POSError as exc:

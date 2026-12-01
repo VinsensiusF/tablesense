@@ -12,6 +12,7 @@ from ..deps import MANAGERS, require_roles
 from ..models import Branch, Expense, ExpenseCategory, User
 from ..money import MoneyError, format_money, to_minor
 from ..services import costing
+from ..services import loss
 from ..services import reports as rep
 from ..services.charts import column_chart
 from ..timeutil import today
@@ -156,3 +157,15 @@ def delete_expense(request: Request, expense_id: int, user: User = Depends(manag
     session.delete(e)
     session.commit()
     return RedirectResponse(request.headers.get("referer") or "/reports/expenses", status_code=303)
+
+
+@router.get("/loss")
+def loss_report(request: Request, period: str | None = None, start: str | None = None, end: str | None = None,
+                branch: str | None = None, user: User = Depends(managers), session: Session = Depends(get_session)):
+    d_start, d_end, period = rep.resolve_period(period or "30d", start, end)
+    scope, branch_key = _scope(session, user, branch)
+    data = loss.staff_risk(session, [b.id for b in scope], d_start, d_end)
+    return templates.TemplateResponse(request, "reports/loss.html", {
+        "user": user, "period": period, "periods": rep.PERIODS, "branch_key": branch_key,
+        "branches_all": _branches(session, user), "scope": scope, "start": d_start, "end": d_end,
+        "min_events": loss.MIN_EVENTS, "multiple": loss.RATE_MULTIPLE, **data})

@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 from .db import engine, init_db
 
 from .models import (
-    Branch, Category, DiningTable, Ingredient, MenuItem, Modifier, MovementReason, RecipeLine, Role, StockMovement,
+    AuditEvent, Branch, Category, DiningTable, Ingredient, MenuItem, Modifier, MovementReason, RecipeLine, Role, StockMovement,
     ScheduledShift, Supplier, TimeEntry, BreakEntry, User, Expense, ExpenseCategory, Order, Payment, PaymentMethod,
     OrderType, POStatus, Shift,
 )
@@ -152,36 +152,82 @@ def seed_sales_history(session: Session, days: int) -> None:
     weights = [5 if "Nasi" in i.name or "Es Teh" in i.name else 3 if i.category_id <= 3 else 1 for i in items]
     hours = [11, 12, 12, 13, 13, 14, 15, 17, 18, 18, 19, 19, 19, 20, 20, 21]
     d0 = today()
+    from .services import shifts as shift_svc
+
+    budi = session.exec(select(User).where(User.name.startswith("Budi"))).first() or owner
+    rina = session.exec(select(User).where(User.name.startswith("Rina"))).first() or owner
+    # Demo story for the loss-prevention report: Sari (Kemang) takes sent items off bills,
+    # discounts more and runs short on cash; Budi is a normal cashier.
+    habits = {main.id: (budi, rina, 0.01, 0.05, 0), second.id: (cashier2, owner, 0.07, 0.14, 1)}
     for branch, scale in ((main, 1.0), (second, 0.6)):
+        cashier, approver, removal_rate, discount_rate, short = habits[branch.id]
         tables = list(session.exec(select(DiningTable).where(DiningTable.branch_id == branch.id)))
         for back in range(days, 0, -1):
             day = d0 - timedelta(days=back)
             weekend = day.weekday() >= 4
             n_orders = int(rng.randint(22, 34) * scale * (1.35 if weekend else 1.0))
-            shift = Shift(branch_id=branch.id, opened_by=owner.id, opening_float=500000,
+            shift = Shift(branch_id=branch.id, opened_by=cashier.id, opening_float=500000,
                           opened_at=local_to_utc(day, time(10)))
             session.add(shift)
             session.commit()
             for _ in range(n_orders):
                 kind = OrderType.dine_in if rng.random() < 0.65 else OrderType.takeaway
-                order = svc.create_order(session, owner, branch.id, kind, rng.choice(tables).id if kind ==
+                order = svc.create_order(session, cashier, branch.id, kind, rng.choice(tables).id if kind ==
                                          OrderType.dine_in else None, guests=rng.randint(1, 4))
                 if order.total:  # table already has an open bill from this loop: skip
                     continue
                 for item in rng.choices(items, weights=weights, k=rng.randint(1, 4)):
                     svc.add_item(session, order, item)
-                method = rng.choices([PaymentMethod.cash, PaymentMethod.qr, PaymentMethod.card], [4, 4, 2])[0]
-                payment = svc.take_payment(session, order, shift, owner, method, order.total)
+                if rng.random() < removal_rate:
+                    extra = svc.add_item(session, order, rng.choice(items[:6]))
+                    svc.send_to_kitchen(session, order)
+                    svc.change_qty(session, order, extra.id, -1, cashier)
+                if rng.random() < discount_rate:
+                    svc.set_discount(session, order, order.subtotal // 10 // 1000 * 1000, approver)
                 at = local_to_utc(day, time(rng.choice(hours), rng.randint(0, 59)))
-                order.created_at, order.closed_at, payment.created_at = at - timedelta(minutes=40), at, at
-                session.add_all([order, payment])
-                for m in session.exec(select(StockMovement).where(StockMovement.order_id == order.id)):
-                    m.created_at = at
-                    session.add(m)
-            shift.closed_at = local_to_utc(day, time(22))
-            shift.closed_by = owner.id
-            session.add(shift)
+                if rng.random() < 0.012:
+                    svc.void_order(session, order, rng.choice(["customer left", "wrong table", "duplicate"]), approver)
+                    order.created_at, order.closed_at = at - timedelta(minutes=20), at
+                    session.add(order)
+                else:
+                    method = rng.choices([PaymentMethod.cash, PaymentMethod.qr, PaymentMethod.card], [4, 4, 2])[0]
+                    payment = svc.take_payment(session, order, shift, cashier, method, order.total)
+                    order.created_at, order.closed_at, payment.created_at = at - timedelta(minutes=40), at, at
+                    session.add_all([order, payment])
+                    for m in session.exec(select(StockMovement).where(StockMovement.order_id == order.id)):
+                        m.created_at = at
+                        session.add(m)
+                for e in session.exec(select(AuditEvent).where(AuditEvent.order_id == order.id)):
+                    e.created_at = at - timedelta(minutes=10)
+                    session.add(e)
             session.commit()
+            expected = shift_svc.expected_cash(session, shift)
+            gap = -rng.randint(3, 9) * 10000 if short and rng.random() < 0.35 else rng.choice([0, 0, 0, -2000, 1000])
+            shift_svc.close_shift(session, shift, approver, expected + gap)
+            shift.closed_at = local_to_utc(day, time(22))
+            session.add(shift)
+            for e in session.exec(select(AuditEvent).where(AuditEvent.shift_id == shift.id)):
+                e.created_at = shift.closed_at
+                session.add(e)
+            session.commit()
+        # Weekly stock counts. Kemang's chicken keeps coming up short.
+        for back in range(days, 0, -7):
+            w_start, w_end = d0 - timedelta(days=back), d0 - timedelta(days=max(back - 7, 0))
+            lo, hi = local_to_utc(w_start, time(0)), local_to_utc(w_end, time(0))
+            used: dict[int, Decimal] = {}
+            for m in session.exec(select(StockMovement).where(
+                    StockMovement.branch_id == branch.id, StockMovement.reason == MovementReason.sale,
+                    StockMovement.created_at >= lo, StockMovement.created_at < hi)):
+                used[m.ingredient_id] = used.get(m.ingredient_id, Decimal(0)) - Decimal(m.change)
+            for iid, qty in used.items():
+                ing = session.get(Ingredient, iid)
+                pct = Decimal("0.09") if branch is second and ing.name == "Chicken" else \
+                    Decimal(rng.choice(["0", "0.005", "0.01", "0.015", "0.02"]))
+                if qty and pct:
+                    session.add(StockMovement(branch_id=branch.id, ingredient_id=iid, change=-(qty * pct).quantize(
+                        Decimal("0.001")), reason=MovementReason.count, unit_cost=ing.unit_cost, user_id=approver.id,
+                        created_at=hi - timedelta(hours=2)))
+        session.commit()
         for back in range(0, days, 30):
             day = (d0 - timedelta(days=back)).replace(day=1)
             for cat, amount in ((ExpenseCategory.rent, 15000000), (ExpenseCategory.utilities, 3500000),

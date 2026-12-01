@@ -18,7 +18,7 @@ from ..config import settings
 from ..models import AIBriefing, AIMessage, AIUsage, Branch, User
 from ..money import format_money
 from ..timeutil import today
-from . import attendance, costing, forecast, inventory, reports
+from . import attendance, costing, forecast, inventory, loss, reports, variance
 
 MAX_TOOL_ROUNDS = 8
 HISTORY_TURNS = 6  # previous Q&A pairs sent for follow-up questions
@@ -330,6 +330,11 @@ def _briefing_facts(session: Session, user: User, branch_ids: list[int], day: da
                         "prime_cost_pct": _pct(last7.prime_cost_pct),
                         "operating_profit": _m(last7.operating_profit)},
         "low_stock": low,
+        "staff_to_review_last_7_days": [f"{r.user.name}: {'; '.join(r.flags)}" for r in
+                                        loss.staff_risk(session, branch_ids, day - timedelta(days=6), day)["flagged"]],
+        "stock_variance_alerts_last_30_days": [
+            f"{r['ingredient'].name}: {r['pct']:.1f}% unexplained ({_m(r['missing_value'])})"
+            for r in variance.report(session, branch_ids, day - timedelta(days=29), day)["rows"] if r["alert"]][:5],
         "dishes_over_food_cost_target": [
             f"{r['item'].name}: {r['pct']:.1f}% vs target {r['target']:.0f}%, suggested price {_m(r['suggested_price'])}"
             for r in costing.margin_alerts(session)[:5]],

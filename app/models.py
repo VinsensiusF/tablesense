@@ -315,6 +315,28 @@ class ScheduledShift(Synced, table=True):
 # ----------------------------------------------------------------- expenses
 
 
+class AuditKind(str, Enum):
+    void = "void"
+    discount = "discount"
+    removed_after_send = "removed_after_send"  # a line the kitchen already had was taken off the bill
+    cash_variance = "cash_variance"
+
+
+class AuditEvent(Synced, table=True):
+    """Sensitive till actions, for the loss-prevention report. Append-only."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    branch_id: int = Field(foreign_key="branch.id", index=True)
+    kind: AuditKind
+    user_id: int | None = Field(default=None, foreign_key="user.id")  # who did it
+    staff_id: int | None = Field(default=None, foreign_key="user.id")  # whose bill / drawer it was
+    order_id: int | None = Field(default=None, foreign_key="order.id")
+    shift_id: int | None = Field(default=None, foreign_key="shift.id")
+    amount: int = 0  # value involved, minor units (negative = cash short)
+    note: str = ""
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 class ExpenseCategory(str, Enum):
     rent = "rent"
     utilities = "utilities"  # electricity, water, gas, internet
