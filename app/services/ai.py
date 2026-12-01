@@ -18,7 +18,7 @@ from ..config import settings
 from ..models import AIBriefing, AIMessage, AIUsage, Branch, User
 from ..money import format_money
 from ..timeutil import today
-from . import attendance, forecast, inventory, reports
+from . import attendance, costing, forecast, inventory, reports
 
 MAX_TOOL_ROUNDS = 8
 HISTORY_TURNS = 6  # previous Q&A pairs sent for follow-up questions
@@ -330,6 +330,9 @@ def _briefing_facts(session: Session, user: User, branch_ids: list[int], day: da
                         "prime_cost_pct": _pct(last7.prime_cost_pct),
                         "operating_profit": _m(last7.operating_profit)},
         "low_stock": low,
+        "dishes_over_food_cost_target": [
+            f"{r['item'].name}: {r['pct']:.1f}% vs target {r['target']:.0f}%, suggested price {_m(r['suggested_price'])}"
+            for r in costing.margin_alerts(session)[:5]],
         "staff_issues": staff,
         "busiest_hours_last_7_days": sorted(((f"{h:02d}:00", v) for h, v in last7.by_hour.items() if v),
                                             key=lambda kv: -kv[1])[:3],

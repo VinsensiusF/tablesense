@@ -8,9 +8,10 @@ from sqlmodel import Session, select
 from ..db import get_session
 from ..deps import MANAGERS, active_branch, require_roles
 from ..models import (
-    Branch, Ingredient, MenuItem, Modifier, POStatus, PurchaseOrder, StockMovement, Supplier, User,
+    Branch, Ingredient, IngredientCostChange, MenuItem, Modifier, POStatus, PurchaseOrder, StockMovement, Supplier, User,
 )
 from ..money import MoneyError, to_minor
+from ..services import costing
 from ..services import inventory as inv
 from ..services.errors import POSError
 from ..web import flash, templates
@@ -146,10 +147,45 @@ def movements(request: Request, user: User = Depends(managers), branch: Branch =
 
 @router.get("/recipes")
 def recipes(request: Request, user: User = Depends(managers), session: Session = Depends(get_session)):
-    items = session.exec(select(MenuItem).order_by(MenuItem.name)).all()
-    rows = [{"item": i, "cost": inv.portion_cost(session, i.id), "pct": inv.food_cost_pct(session, i),
-             "lines": len(inv.recipe(session, i.id))} for i in items]
-    return templates.TemplateResponse(request, "inventory/recipes.html", {"user": user, "rows": rows})
+    rows = costing.dish_margins(session)
+    rows.sort(key=lambda r: (not r["over_target"], not r["has_recipe"], r["item"].name))
+    changes = session.exec(select(IngredientCostChange).order_by(IngredientCostChange.id.desc()).limit(12)).all()
+    names = {i.id: i for i in session.exec(select(Ingredient))}
+    return templates.TemplateResponse(request, "inventory/recipes.html", {
+        "user": user, "rows": rows, "changes": changes, "ingredients": names,
+        "default_target": costing.settings.target_food_cost_pct, "tax_inclusive": costing.settings.tax_inclusive})
+
+
+@router.post("/recipes/{item_id}/apply-price")
+def apply_price(request: Request, item_id: int, user: User = Depends(managers),
+                session: Session = Depends(get_session)):
+    item = session.get(MenuItem, item_id)
+    if not item:
+        raise HTTPException(status_code=404)
+    old = item.price
+    try:
+        new = costing.apply_suggested_price(session, item)
+        from ..money import format_money
+        flash(request, f"{item.name}: price {format_money(old)} → {format_money(new)}", "success")
+    except POSError as exc:
+        flash(request, str(exc), "error")
+    return back("/inventory/recipes")
+
+
+@router.post("/recipes/{item_id}/target")
+def set_target(request: Request, item_id: int, target: str = Form(""), user: User = Depends(managers),
+               session: Session = Depends(get_session)):
+    item = session.get(MenuItem, item_id)
+    if not item:
+        raise HTTPException(status_code=404)
+    try:
+        value = float(target.replace(",", ".")) if target.strip() else None
+        costing.set_target(session, item, value)
+    except ValueError:
+        flash(request, "Target must be a number", "error")
+    except POSError as exc:
+        flash(request, str(exc), "error")
+    return back(f"/inventory/recipes/{item.id}")
 
 
 @router.get("/recipes/{item_id}")
@@ -165,6 +201,8 @@ def recipe_detail(request: Request, item_id: int, user: User = Depends(managers)
         "user": user, "item": item, "ingredients": ingredients, "by_id": by_id,
         "lines": inv.recipe(session, item.id), "cost": inv.portion_cost(session, item.id),
         "pct": inv.food_cost_pct(session, item),
+        "m": next(r for r in costing.dish_margins(session, only_active=False) if r["item"].id == item.id),
+        "default_target": costing.settings.target_food_cost_pct,
         "modifiers": [{"mod": m, "lines": inv.recipe(session, modifier_id=m.id),
                        "cost": inv.portion_cost(session, modifier_id=m.id)} for m in modifiers],
     })
@@ -280,8 +318,11 @@ def po_status(request: Request, po_id: int, status: POStatus = Form(...), user: 
               branch: Branch = Depends(active_branch), session: Session = Depends(get_session)):
     po = _po(session, po_id, branch)
     try:
+        before = {r["item"].id for r in costing.margin_alerts(session)} if status == POStatus.received else set()
         inv.set_po_status(session, po, status, user)
         flash(request, f"Purchase order #{po.id} {status.value}", "success")
+        if status == POStatus.received and (impact := costing.receive_impact(session, po, before)):
+            flash(request, impact, "error" if "over food-cost" in impact else "info")
     except POSError as exc:
         session.rollback()
         flash(request, str(exc), "error")

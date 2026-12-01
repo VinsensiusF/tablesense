@@ -11,6 +11,7 @@ from ..db import get_session
 from ..deps import MANAGERS, require_roles
 from ..models import Branch, Expense, ExpenseCategory, User
 from ..money import MoneyError, format_money, to_minor
+from ..services import costing
 from ..services import reports as rep
 from ..services.charts import column_chart
 from ..timeutil import today
@@ -63,6 +64,7 @@ def dashboard(request: Request, period: str | None = None, start: str | None = N
     hours = range(min(open_hours), max(open_hours) + 1)
     ctx["hourly_chart"] = column_chart([(f"{h:02d}", s.by_hour[h], f"{h:02d}:00–{h:02d}:59") for h in hours],
                                        label_every=2 if len(hours) > 12 else 1)
+    ctx["margin_alerts"] = costing.margin_alerts(session)
     return templates.TemplateResponse(request, "reports/dashboard.html", ctx)
 
 

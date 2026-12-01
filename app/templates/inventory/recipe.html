@@ -5,7 +5,17 @@
 {% include "inventory/_tabs.html" %}
 <h3>{{ item.name }}</h3>
 <p>Price {{ money(item.price) }} · ingredient cost <strong>{{ money(cost) }}</strong>
-  {% if pct is not none and lines %} · food cost <span class="pct {{ 'bad' if pct > 35 else 'ok' }}">{{ pct|round(1) }}%</span>{% endif %}</p>
+  {% if m.has_recipe and m.pct is not none %} · latest-price cost {{ money(m.latest_cost) }} · food cost
+  <span class="pct {{ 'bad' if m.over_target else 'ok' }}">{{ m.pct|round(1) }}%</span> (target {{ m.target|round(1) }}%){% endif %}</p>
+{% if m.suggested_price %}
+<form method="post" action="/inventory/recipes/{{ item.id }}/apply-price" class="flash error">
+  Over target. Price at {{ money(m.suggested_price) }} to restore it. <button class="small">Apply new price</button></form>
+{% endif %}
+<form method="post" action="/inventory/recipes/{{ item.id }}/target" role="group" style="max-width:28rem">
+  <input name="target" type="number" step="0.1" min="1" max="99" value="{{ item.target_food_cost_pct or '' }}"
+         placeholder="Target food cost % (default {{ default_target|round(1) }})" aria-label="Target food cost %">
+  <button class="small outline">Save target</button>
+</form>
 
 {% macro recipe_table(lines, modifier_id=None) %}
 <table>

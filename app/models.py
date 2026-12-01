@@ -72,6 +72,8 @@ class MenuItem(SQLModel, table=True):
     category_id: int = Field(foreign_key="category.id")
     price: int  # minor units
     active: bool = True
+    # Food cost % this dish should stay under; None = use TS_TARGET_FOOD_COST_PCT.
+    target_food_cost_pct: float | None = None
 
 
 class Modifier(SQLModel, table=True):
@@ -137,6 +139,9 @@ class OrderItem(SQLModel, table=True):
     qty: int = 1
     note: str = ""
     kitchen_status: KitchenStatus = KitchenStatus.new
+    # Ingredient cost of one unit (dish + modifiers) at the moment it was paid. Snapshotted
+    # like the price, so a later price rise never rewrites this sale's margin.
+    unit_cost: int | None = None
 
 
 class Payment(SQLModel, table=True):
@@ -173,6 +178,8 @@ class Ingredient(SQLModel, table=True):
     unit: str = "kg"  # kg, l, pcs, ...; recipes use the same unit (0.15 kg)
     # Weighted-average cost of one unit, in currency minor units (fractions allowed).
     unit_cost: Decimal = Field(default=Decimal(0), max_digits=16, decimal_places=4)
+    # Price per unit on the most recent delivery. Leads the average when prices move.
+    last_cost: Decimal = Field(default=Decimal(0), max_digits=16, decimal_places=4)
     reorder_level: Decimal = Field(default=Decimal(0), max_digits=14, decimal_places=3)  # alert at or below
     par_level: Decimal = Field(default=Decimal(0), max_digits=14, decimal_places=3)  # restock up to
     supplier_id: int | None = Field(default=None, foreign_key="supplier.id")
@@ -211,6 +218,19 @@ class StockMovement(SQLModel, table=True):
     purchase_order_id: int | None = Field(default=None, foreign_key="purchaseorder.id")
     user_id: int | None = Field(default=None, foreign_key="user.id")
     note: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class IngredientCostChange(SQLModel, table=True):
+    """Price history: one row per received delivery line."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    ingredient_id: int = Field(foreign_key="ingredient.id", index=True)
+    branch_id: int = Field(foreign_key="branch.id")
+    purchase_order_id: int | None = Field(default=None, foreign_key="purchaseorder.id")
+    purchase_price: Decimal = Field(max_digits=16, decimal_places=4)  # this delivery, per unit
+    old_avg: Decimal = Field(max_digits=16, decimal_places=4)
+    new_avg: Decimal = Field(max_digits=16, decimal_places=4)
     created_at: datetime = Field(default_factory=utcnow)
 
 
