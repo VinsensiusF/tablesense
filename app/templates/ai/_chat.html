@@ -1,0 +1,6 @@
+<div id="chat" class="chat">
+  {% for f in pop_flashes(request) %}<p class="flash {{ f.kind }}">{{ f.msg }}</p>{% endfor %}
+  {% for m in messages %}
+    <div class="bubble {{ m.role }}">{{ m.content }}</div>
+  {% endfor %}
+</div>

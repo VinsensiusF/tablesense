@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "reports/_macros.html" import filters with context %}
+{% block title %}Menu engineering{% endblock %}
+{% block content %}
+{% include "ai/_tabs.html" %}
+{{ filters('/ai/menu', period, periods, branch_key, branches_all) }}
+<h3>Menu engineering <small class="muted">{{ range_text }}</small></h3>
+<p class="muted small-note">Each dish is scored on popularity (popular = at least {{ me.popularity_threshold or '—' }} sold, 70% of an equal share)
+  and profit per plate (net price − recipe cost, compared with the menu's average{% if me.margin_threshold %} of {{ money(me.margin_threshold|round|int) }}{% endif %}).</p>
+<div class="quadrants">
+  {% for cls, label, icon in [('star','Stars','★'), ('plowhorse','Plowhorses','🐴'), ('puzzle','Puzzles','?'), ('dog','Dogs','✕')] %}
+  {% set dishes = me.rows|selectattr('class', 'equalto', cls)|list %}
+  <article class="quad {{ cls }}">
+    <header><strong>{{ icon }} {{ label }}</strong> <small class="muted">{{ dishes|length }}</small></header>
+    <p class="small-note">{{ advice[cls] }}</p>
+    <ul>{% for r in dishes %}<li>{{ r.item.name }} <small class="muted">· {{ r.sold }} sold · {{ money(r.margin|round|int, False) }}/plate</small></li>{% else %}<li class="muted">None</li>{% endfor %}</ul>
+  </article>
+  {% endfor %}
+</div>
+<div class="table-scroll">
+<table class="striped">
+  <thead><tr><th>Dish</th><th>Class</th><th class="num">Sold</th><th class="num">Mix</th><th class="num">Price</th><th class="num">Cost/plate</th><th class="num">Profit/plate</th><th class="num">Total profit</th></tr></thead>
+  {% for r in me.rows %}
+  <tr><td>{{ r.item.name }}</td>
+      <td>{% if r.class %}<mark class="cls {{ r.class }}">{{ r.class }}</mark>{% else %}<a href="/inventory/recipes/{{ r.item.id }}">add recipe</a>{% endif %}</td>
+      <td class="num">{{ r.sold }}</td><td class="num">{{ (r.mix_pct|default(0))|round(1) }}%</td>
+      <td class="num">{{ money(r.item.price, False) }}</td>
+      <td class="num">{{ money(r.cost|round|int, False) if r.has_recipe else '—' }}</td>
+      <td class="num">{{ money(r.margin|round|int, False) if r.has_recipe else '—' }}</td>
+      <td class="num">{{ money(r.total_margin|round|int, False) if r.has_recipe else '—' }}</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% include "ai/_footer.html" %}
+{% endblock %}
